@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Summer Survivor · Dance It Forward</title>
+<meta name="theme-color" content="#0a0a0a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Give+You+Glory&family=Poppins:wght@400;600&display=swap">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><span class="s">Dance it</span><span class="d">FORWARD</span></div>
+    <div style="display:flex;gap:4px;align-items:center">
+      <a href="/staff.html" id="staffLink" class="link hidden" style="display:inline-flex;align-items:center;text-decoration:none">Staff</a>
+      <button class="link hidden" id="out">Log out</button>
+    </div>
+  </header>
+  <div id="auth" data-context="member"></div>
+  <div id="app" class="hidden">
+    <div class="hero"><h1>SUMMER</h1><span class="script">Survivor</span></div>
+    <p class="sub" style="margin:0">Mon 21 Dec – Wed 27 Jan · classes Monday to Wednesday · 20 stars and you’ve survived the summer</p>
+    <p class="notice hidden" id="test">Test mode is on: every day can be ticked. Turn it off before 21 December.</p>
+    <p class="err" id="loadErr" role="alert"></p>
+    <nav class="tabs hidden" id="tabs" role="tablist" aria-label="Views">
+      <button role="tab" id="tab-map" data-view="map" aria-selected="true">My star map</button>
+      <button role="tab" id="tab-board" data-view="board" aria-selected="false">Leaderboard</button>
+      <button role="tab" id="tab-rules" data-view="rules" aria-selected="false">How it works</button>
+    </nav>
+    <section id="view-map">
+      <img class="photo" src="/img/sign-wide.jpg" alt="Members dancing under the Dance It Forward neon sign" style="aspect-ratio:21/9;margin-bottom:16px">
+      <div class="card glow me" id="me"></div>
+      <div id="weeks"></div>
+      <p class="sub">Tap a day to see the class. Tick it once you’ve danced. Gold days are worth extra. Stars count once the studio matches your tick to your check-in.</p>
+    </section>
+    <section id="view-rules" class="hidden">
+      <div class="welcome">
+        <div class="card glow welcome-hero">
+          <img class="photo" src="/img/couple.jpg" alt="Two members dancing and laughing at Dance It Forward" style="aspect-ratio:4/3;object-position:50% 35%;margin-bottom:16px">
+          <span class="eyebrow" style="color:var(--accent)" id="wHello">Welcome</span>
+          <h2 style="margin:4px 0 6px;font-size:40px;line-height:44px">YOU’RE IN. NOW SURVIVE THE SUMMER.</h2>
+          <p style="margin:0;color:var(--ink2)">While most of Sydney stops dancing for the holidays, you keep going. Six weeks, eighteen class days, one leaderboard. Here’s how it works.</p>
+        </div>
+
+        <div class="wgrid">
+          <div class="card"><span class="wnum">6</span><b>weeks</b><p>Mon 21 December to Wed 27 January.</p></div>
+          <div class="card"><span class="wnum">18</span><b>class days</b><p>Monday, Tuesday and Wednesday, 7:30–8:30pm with Nicola, straight through the break.</p></div>
+          <div class="card"><span class="wnum">20</span><b>stars to survive</b><p>Reach 20 and you earn the Summer Survivor title.</p></div>
+          <div class="card"><span class="wnum">35</span><b>stars maximum</b><p>Anything above 30 is serious dancing.</p></div>
+        </div>
+
+        <div class="card">
+          <h3 class="wh">HOW YOU EARN STARS</h3>
+          <ol class="steps">
+            <li><b>Come to class.</b> Every class is worth at least one star.</li>
+            <li><b>Show up on the hard days.</b> Gold days are worth more: Wed 23 Dec and Tue 29 Dec are worth 2 stars, the New Year mini-social on Mon 4 Jan is worth 2, and Australia Day, Tue 26 Jan, is worth 3.</li>
+            <li><b>Complete the weekly mission.</b> Each week has a secret mission worth 1 to 3 extra stars. It’s revealed on the Monday, and the studio ticks it off when you’ve done it.</li>
+          </ol>
+        </div>
+
+        <img class="photo" src="/img/floor-wide.jpg" alt="A full Dance It Forward class on the floor" loading="lazy">
+
+        <div class="card">
+          <h3 class="wh">TICKING YOUR CLASSES</h3>
+          <ol class="steps">
+            <li>Check in at the studio as usual.</li>
+            <li>Open your star map, tap the day and hit <b>I was there</b>. You can tick a class on the day or the day after.</li>
+            <li>Your stars show as <b>pending</b> until the studio matches your tick to your check-in. Then they turn gold and go on the leaderboard.</li>
+          </ol>
+          <p class="sub" style="margin:8px 0 0">Forgot to tick? The studio can still add it from your check-in.</p>
+        </div>
+
+        <div class="card">
+          <h3 class="wh">THE ULTIMATE SUMMER SURVIVOR</h3>
+          <p style="margin:0;color:var(--ink2)">The highest score when the challenge closes on Wed 27 January wins. If it’s a tie, most classes attended wins. Still tied? Whoever reached that score first.</p>
+        </div>
+
+        <img class="photo" src="/img/from-above.jpg" alt="Couples dancing beneath the neon sign, seen from the balcony" loading="lazy" style="aspect-ratio:4/3;object-position:30% 52%">
+
+        <div class="card">
+          <h3 class="wh">2027 MEMBERSHIP OPTIONS</h3>
+          <p style="margin:0 0 6px;color:var(--ink2)">Every option includes unlimited Summer Survivor classes. Register before Monday 21 December and your price is locked in until 1 March. Anyone joining in the new year pays 2027 prices.</p>
+          <div class="prices">
+            <div class="price"><div><b>Exclusive</b><span>Price locked until 1 March 2027</span></div><strong>$160<small>/wk</small></strong></div>
+            <div class="price"><div><b>Essential</b><span>Price locked until 1 March 2027</span></div><strong>$135<small>/wk</small></strong></div>
+            <div class="price"><div><b>Momentum</b><span>Unlimited group classes and socials. Price locked until 1 March 2027</span></div><strong>$49<small>/wk</small></strong></div>
+          </div>
+          <p class="sub" style="margin:10px 0 0">Not a member yet, or bringing a friend? Pick any of the three to join.</p>
+        </div>
+
+
+        <div class="card glow" id="reg">
+          <h3 class="wh">CONFIRM YOUR REGISTRATION</h3>
+          <div id="regForm">
+            <p style="margin:0;color:var(--ink2)">A few quick choices and you’re in. <b style="color:var(--ink)">Registration closes Sunday 20 December.</b></p>
+            <span class="lbl" id="planLbl">1 · Your 2027 membership</span>
+            <div class="plans" role="radiogroup" aria-labelledby="planLbl" id="planBtns"></div>
+            <span class="lbl" id="sizeLbl">2 · Your Survivor singlet size</span>
+            <p class="sub" style="margin:0 0 10px">Reach 20 stars and the singlet is yours. Your size is locked once you confirm your registration.</p>
+            <div class="sizes" role="radiogroup" aria-labelledby="sizeLbl" id="sizeBtns"></div>
+            <div id="resignBox" class="hidden">
+              <span class="lbl">3 · Lock in your price</span>
+              <label class="resign"><input type="checkbox" id="resign"><span><b>Yes, sign me up for 2027.</b> I’m signing up before 21 December, so my price is locked in until 1 March 2027.</span></label>
+            </div>
+            <p class="err" id="regErr" role="alert" style="margin:12px 0 0"></p>
+            <button class="btn primary" id="regConfirm" style="width:100%;margin-top:14px">Confirm my registration</button>
+          </div>
+          <div id="regDone" class="hidden"></div>
+          <div id="regClosed" class="hidden"><p style="margin:0;color:var(--ink2)">Registration closed on Sunday 20 December. Talk to the studio about joining in the new year.</p></div>
+        </div>
+
+        <button class="btn primary hidden" id="startBtn" style="width:100%;max-width:400px;align-self:center">Back to my star map</button>
+      </div>
+    </section>
+    <section id="view-board" class="hidden">
+      <img class="photo" src="/img/floor-wide.jpg" alt="A full Dance It Forward class on the floor" loading="lazy" style="aspect-ratio:21/9;margin-bottom:16px">
+      <div class="card board" id="board"></div>
+      <p class="sub" style="margin-top:14px">Confirmed stars only. Ties go to most classes attended, then whoever got there first. Highest score on Wed 27 January is the Ultimate Summer Survivor.</p>
+    </section>
+  </div>
+</div>
+<div class="overlay" id="ov" aria-hidden="true">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle">
+    <div class="sh-head"><div><div class="eyebrow" id="shEyebrow"></div><h3 id="shTitle"></h3></div><button class="btn small" id="shClose">Close</button></div>
+    <div class="sh-body" id="shBody"></div>
+  </div>
+</div>
+<div class="burst" id="burst" aria-hidden="true"></div>
+<script src="/app.bundle.js"></script>
+</body>
+</html>

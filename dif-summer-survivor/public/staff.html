@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Summer Survivor · Staff</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Give+You+Glory&family=Poppins:wght@400;600&display=swap">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body class="light">
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><span class="d">DIF</span><span class="s">Studios</span><span class="eyebrow" style="margin-left:10px;color:var(--muted)">Staff</span></div>
+    <div style="display:flex;gap:4px;align-items:center">
+      <a href="/" class="link" style="display:inline-flex;align-items:center;text-decoration:none">Member view</a>
+      <button class="link hidden" id="out">Log out</button>
+    </div>
+  </header>
+  <div style="margin-top:12px"><span class="staff-banner">Team only · members never see this page</span></div>
+  <div id="auth" data-context="staff"></div>
+  <div id="app" class="hidden">
+    <div class="hero"><h1>STAFF</h1><span class="script">Survivor control</span></div>
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" id="tab-log" data-view="log" aria-selected="true">Tick attendance</button>
+      <button role="tab" id="tab-board" data-view="board" aria-selected="false">Leaderboard</button>
+      <button role="tab" id="tab-info" data-view="info" aria-selected="false">Classes &amp; missions</button>
+    </nav>
+    <section id="view-log">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">
+        <span class="eyebrow" id="pendAll"></span><button class="btn small" id="refresh">Refresh</button>
+      </div>
+      <div id="weeks"></div>
+      <p class="sub">Tap a day: members who claimed it are at the top. Tick to confirm against Mindbody check-in. Ticking a member who didn’t claim adds the class for them.</p>
+    </section>
+    <section id="view-board" class="hidden"><div class="card" id="sizes" style="margin-bottom:12px"></div><div class="card board" id="board"></div></section>
+    <section id="view-info" class="hidden">
+      <div id="infoForm"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;position:sticky;bottom:0;background:var(--bg);padding:12px 0">
+        <button class="btn primary" id="saveInfo">Save classes &amp; missions</button><span class="sub" id="infoMsg" role="status"></span>
+      </div>
+    </section>
+  </div>
+</div>
+<div class="overlay" id="ov" aria-hidden="true">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle">
+    <div class="sh-head"><div><div class="eyebrow" id="shEyebrow"></div><h3 id="shTitle"></h3></div><button class="btn small primary" id="shClose">Done</button></div>
+    <div class="sh-body">
+      <input type="text" id="shSearch" placeholder="Search members" aria-label="Search members">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px"><span class="eyebrow" id="shCount"></span><button class="btn small" id="confirmAll">Confirm all claimed</button></div>
+      <p class="err" id="shErr" role="alert"></p>
+      <div id="shList"></div>
+    </div>
+  </div>
+</div>
+<script src="/staff.bundle.js"></script>
+</body>
+</html>
