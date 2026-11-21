@@ -30,7 +30,7 @@ async function readMember(id) {
 async function updateMember(id, fn) {
   for (let attempt = 0; attempt < 5; attempt++) {
     const { data, etag } = await readMember(id);
-    const next = { days: { ...(data.days || {}) }, missions: { ...(data.missions || {}) }, size: data.size || null, plan: data.plan || null, registeredAt: data.registeredAt || null, resign2027: data.resign2027 || null };
+    const next = { ...data, days: { ...(data.days || {}) }, missions: { ...(data.missions || {}) } };
     const result = fn(next);
     if (result === false) return { ok: false, data };
     const opts = etag ? { onlyIfMatch: etag } : { onlyIfNew: true };
@@ -48,10 +48,30 @@ async function allUsers() {
   }
   return out;
 }
-async function roster() {
-  const users = (await allUsers()).filter(u => !isStaff(u));
-  const recs = await Promise.all(users.map(u => readMember(u.id).then(r => r.data)));
-  return users.map((u, i) => ({ id: u.id, name: displayName(u), email: u.email || '', rec: recs[i] }));
+// Keep each person's display name on their own record, so the leaderboard never needs admin access
+async function touchProfile(user) {
+  const name = displayName(user), email = user.email || '', staff = isStaff(user);
+  const { data } = await readMember(user.id);
+  if (data.name === name && data.email === email && !!data.staff === staff) return;
+  await updateMember(user.id, rec => { rec.name = name; rec.email = email; rec.staff = staff; });
+}
+async function roster({ withInvites = false } = {}) {
+  const st = store();
+  const { blobs } = await st.list({ prefix: 'member/' });
+  const recs = await Promise.all(blobs.map(b => st.get(b.key, { type: 'json', consistency: 'strong' }).then(r => ({ id: b.key.slice(7), rec: r || {} }))));
+  const people = new Map();
+  for (const { id, rec } of recs) if (!rec.staff) people.set(id, { id, name: rec.name || 'Member', email: rec.email || '', rec });
+  if (withInvites) {
+    try {
+      for (const u of await allUsers()) {
+        if (isStaff(u)) { people.delete(u.id); continue; }
+        const p = people.get(u.id);
+        if (p) { p.name = displayName(u); p.email = u.email || p.email; }
+        else people.set(u.id, { id: u.id, name: displayName(u), email: u.email || '', rec: {} });
+      }
+    } catch (e) { console.error('Identity admin list failed (showing registered members only):', e?.message); }
+  }
+  return [...people.values()];
 }
 async function getInfo() {
   return (await store().get('info', { type: 'json', consistency: 'strong' })) || { classes: {}, missions: {} };
@@ -84,6 +104,7 @@ export default async (req) => {
 
   try {
     if (req.method === 'GET' && path === '/me') {
+      await touchProfile(user);
       const [info, people] = await Promise.all([getInfo(), roster()]);
       const board = rank(people.filter(p => p.rec.registeredAt).map(p => ({ id: p.id, name: p.name, ...score(p.rec) })))
         .map(p => ({ rank: p.rank, name: p.name, stars: p.stars, classes: p.classes, survivor: p.stars >= SURVIVOR_TARGET, me: p.id === user.id }));
@@ -135,7 +156,7 @@ export default async (req) => {
       if (!staff) return json({ error: 'Staff only' }, 403);
 
       if (req.method === 'GET' && path === '/admin/roster') {
-        const [info, people] = await Promise.all([getInfo(), roster()]);
+        const [info, people] = await Promise.all([getInfo(), roster({ withInvites: true })]);
         const filled = { classes: Object.fromEntries(Object.keys(DAY).map(k => [k, withDefault(info.classes?.[k], k)])), missions: info.missions || {} };
         return json({ today, season: seasonFor(info, today, true), info: filled, plans: PLANS, members: people.map(p => ({ id: p.id, name: p.name, email: p.email, size: p.rec.size || null, plan: p.rec.plan || null, registered: !!p.rec.registeredAt, resign2027: p.rec.resign2027 || null, days: p.rec.days || {}, missions: p.rec.missions || {}, ...score(p.rec) })) });
       }
@@ -173,6 +194,7 @@ export default async (req) => {
     }
     return json({ error: 'Not found' }, 404);
   } catch (e) {
+    console.error('api error', path, e?.stack || e);
     return json({ error: e?.message || 'Something went wrong' }, 500);
   }
 };
