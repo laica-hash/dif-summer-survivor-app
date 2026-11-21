@@ -105,10 +105,10 @@ export default async (req) => {
   try {
     if (req.method === 'GET' && path === '/me') {
       await touchProfile(user);
-      const [info, people] = await Promise.all([getInfo(), roster()]);
+      const [info, people, meRec] = await Promise.all([getInfo(), roster(), readMember(user.id)]);
       const board = rank(people.filter(p => p.rec.registeredAt).map(p => ({ id: p.id, name: p.name, ...score(p.rec) })))
         .map(p => ({ rank: p.rank, name: p.name, stars: p.stars, classes: p.classes, survivor: p.stars >= SURVIVOR_TARGET, me: p.id === user.id }));
-      const mine = people.find(p => p.id === user.id)?.rec || {};
+const mine = meRec.data || {};
       return json({
         user: { id: user.id, name: displayName(user), staff },
         today, testMode: testMode(), target: SURVIVOR_TARGET,
