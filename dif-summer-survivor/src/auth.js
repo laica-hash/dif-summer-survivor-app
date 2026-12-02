@@ -19,6 +19,11 @@ export async function api(path, body) {
 
 export async function signOut() { try { await logout(); } catch (e) {} location.reload(); }
 
+// The Dance It Forward logo: the animated neon version on the dark member pages,
+// the still version in a dark tile on the light staff page (the logo is white, so it needs a dark backing).
+const LOGO_ANIM = '<img class="auth-logo" src="/img/dif-logo-animated.svg" alt="Dance it Forward Studios" width="896" height="560">';
+const LOGO_TILE = '<span class="logo-tile big"><img src="/img/dif-logo.png" alt="Dance it Forward Studios"></span>';
+
 // Renders the login / invite / password screens into `root`; resolves with the signed-in user.
 export async function ensureUser(root) {
   let cb = null;
@@ -26,7 +31,7 @@ export async function ensureUser(root) {
 
   if (cb?.type === 'invite' && cb.token) {
     return new Promise(resolve => {
-      root.innerHTML = `<div class="auth card"><img class="photo" src="/img/couple.jpg" alt="Two members dancing and laughing at Dance It Forward" style="aspect-ratio:4/3;object-position:50% 35%;margin-bottom:16px"><h2>WELCOME TO THE SUMMER</h2>
+      root.innerHTML = `${LOGO_ANIM}<div class="auth card"><img class="photo" src="/img/couple.jpg" alt="Two members dancing and laughing at Dance It Forward" style="aspect-ratio:4/3;object-position:50% 35%;margin-bottom:16px"><h2>WELCOME TO THE SUMMER</h2>
         <p>Set up your Summer Survivor login.</p>
         <form id="f"><label class="lbl" for="nm">Your name on the leaderboard</label><input type="text" id="nm" required maxlength="60" autocomplete="name">
         <label class="lbl" for="pw">Choose a password</label><input type="password" id="pw" required minlength="8" autocomplete="new-password">
@@ -46,7 +51,7 @@ export async function ensureUser(root) {
 
   if (cb?.type === 'recovery') {
     return new Promise(resolve => {
-      root.innerHTML = `<div class="auth card"><h2>NEW PASSWORD</h2>
+      root.innerHTML = `${root.dataset.context === 'staff' ? '' : LOGO_ANIM}<div class="auth card"><h2>NEW PASSWORD</h2>
         <form id="f"><label class="lbl" for="pw">New password</label><input type="password" id="pw" required minlength="8" autocomplete="new-password">
         <p class="err" id="e" role="alert"></p><button class="btn primary" type="submit">Save password</button></form></div>`;
       root.querySelector('#f').addEventListener('submit', async ev => {
@@ -64,7 +69,7 @@ export async function ensureUser(root) {
   return new Promise(resolve => {
     root.innerHTML = `<div class="signin">
       ${staffPage ? '' : '<div class="signin-photo" role="img" aria-label="Members dancing under the Dance It Forward neon sign"></div>'}
-      <div class="signin-hero"><span class="eyebrow" style="color:var(--accent)">${staffPage ? 'Team sign in' : 'Members sign in'}</span>
+      <div class="signin-hero">${staffPage ? LOGO_TILE : LOGO_ANIM.replace('auth-logo', 'signin-logo')}<span class="eyebrow" style="color:var(--accent)">${staffPage ? 'Team sign in' : 'Members sign in'}</span>
         <div class="signin-title"><span class="big">SUMMER</span><span class="script">Survivor</span></div>
         <p class="sub" style="margin:0">${staffPage ? 'Staff control for Summer Survivor.' : 'Mon 21 Dec – Wed 27 Jan · 20 stars and you’ve survived the summer'}</p></div>
       <form id="f" class="card signin-card" novalidate>

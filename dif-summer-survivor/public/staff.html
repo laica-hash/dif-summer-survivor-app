@@ -6,16 +6,18 @@
 <title>Summer Survivor · Staff</title>
 <meta name="theme-color" content="#ffffff">
 <meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/img/dif-logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Give+You+Glory&family=Poppins:wght@400;600&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Give+You+Glory&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap">
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body class="light">
 <div class="wrap">
   <header class="top">
-    <div class="brand"><span class="d">DIF</span><span class="s">Studios</span><span class="eyebrow" style="margin-left:10px;color:var(--muted)">Staff</span></div>
-    <div style="display:flex;gap:4px;align-items:center">
-      <a href="/" class="link" style="display:inline-flex;align-items:center;text-decoration:none">Member view</a>
+    <div class="brand"><span class="logo-tile"><img src="/img/dif-logo.png" alt="Dance it Forward Studios"></span><span class="eyebrow" style="color:var(--muted)">Staff</span></div>
+    <div class="top-actions">
+      <a href="/" class="link">Member view</a>
       <button class="link hidden" id="out">Log out</button>
     </div>
   </header>
@@ -27,8 +29,10 @@
       <button role="tab" id="tab-log" data-view="log" aria-selected="true">Tick attendance</button>
       <button role="tab" id="tab-board" data-view="board" aria-selected="false">Leaderboard</button>
       <button role="tab" id="tab-info" data-view="info" aria-selected="false">Classes &amp; missions</button>
+      <button role="tab" id="tab-chat" data-view="chat" aria-selected="false">Survivor Chat</button>
     </nav>
     <section id="view-log">
+      <div class="card staff-tonight hidden" id="staffTonight"></div>
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">
         <span class="eyebrow" id="pendAll"></span><button class="btn small" id="refresh">Refresh</button>
       </div>
@@ -41,6 +45,22 @@
       <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;position:sticky;bottom:0;background:var(--bg);padding:12px 0">
         <button class="btn primary" id="saveInfo">Save classes &amp; missions</button><span class="sub" id="infoMsg" role="status"></span>
       </div>
+    </section>
+    <section id="view-chat" class="hidden">
+      <p class="sub" style="margin:0 0 12px">What members see in Survivor Chat. Post here as the studio (your posts get a <b>Studio</b> badge), and use the bin to remove anything that shouldn’t be there. Wins (joining, missions done, reaching 20 stars) post automatically. For a chat mission like “post encouragement in the chat”, tick it off in <b>Tick attendance</b> once you see the post.</p>
+      <form class="card composer" id="chatForm" data-kind="text">
+        <div class="prompts" role="group" aria-label="Quick posts">
+          <button type="button" class="chip" data-prompt="win" aria-pressed="false">🏆 Share a win</button>
+          <button type="button" class="chip" data-prompt="hype" aria-pressed="false">🙌 Hype someone up</button>
+          <button type="button" class="chip" data-prompt="floor" aria-pressed="false">💃 See you tonight</button>
+        </div>
+        <div class="hype-who hidden" id="hypeWho"></div>
+        <label class="sr-only" for="chatText">Post as the studio</label>
+        <textarea id="chatText" rows="2" maxlength="280" placeholder="Post to the Survivors as the studio…"></textarea>
+        <div class="composer-foot"><span class="sub" id="chatCount">0 / 280</span><button class="btn primary small" id="chatSend" type="submit" disabled>Post</button></div>
+        <p class="err" id="chatErr" role="alert"></p>
+      </form>
+      <ol class="feed" id="chatFeed" aria-label="Chat posts, newest first"></ol>
     </section>
   </div>
 </div>

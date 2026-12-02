@@ -1,4 +1,5 @@
 import { ensureUser, api, esc, STAR, signOut } from './auth.js';
+import { createChat } from './chat.js';
 
 const $ = (s) => document.querySelector(s);
 let R = null;        // roster payload
@@ -29,6 +30,12 @@ function renderLog() {
   }).join('');
   const pend = R.members.reduce((n, m) => n + Object.values(m.days).filter(s => s === 'pending').length, 0);
   $('#pendAll').textContent = pend ? pend + ' member ticks waiting for confirmation' : 'No ticks waiting for confirmation';
+  const t = R.tonight, el = $('#staffTonight');
+  if (el) {
+    el.classList.toggle('hidden', !t);
+    if (t) el.innerHTML = `<span class="eyebrow">${t.date === R.today ? 'Coming tonight' : 'Coming to the next class'} · ${esc(t.label)}</span><b>${t.count} ${t.count === 1 ? 'Survivor has' : 'Survivors have'} said they’re coming</b>` +
+      (t.count ? `<span class="sub">${t.going.map(esc).join(', ')}${t.count > t.going.length ? ' and ' + (t.count - t.going.length) + ' more' : ''}</span>` : '<span class="sub">Nobody yet. A studio post in Survivor Chat usually gets things moving.</span>');
+  }
 }
 
 function renderBoard() {
@@ -126,9 +133,11 @@ async function load() { R = await api('/admin/roster'); R.members.forEach(recalc
     $('#auth').innerHTML = `<div class="auth card"><h2>STAFF ONLY</h2><p>${e.status === 403 ? 'Your login doesn’t have the staff role yet. Nicola adds it in Netlify Identity; log out and back in afterwards.' : esc(e.message)}</p><a class="btn primary" href="/" style="display:inline-flex;align-items:center;text-decoration:none">Go to member view</a></div>`;
     return;
   }
+  const chat = createChat({ getNames: () => (R ? R.members.filter(m => m.registered).map(m => m.name) : []) });
   document.querySelector('nav.tabs').addEventListener('click', ev => {
     const b = ev.target.closest('button[data-view]'); if (!b) return;
-    for (const v of ['log', 'board', 'info']) { $('#view-' + v).classList.toggle('hidden', v !== b.dataset.view); $('#tab-' + v).setAttribute('aria-selected', String(v === b.dataset.view)); }
+    for (const v of ['log', 'board', 'info', 'chat']) { $('#view-' + v).classList.toggle('hidden', v !== b.dataset.view); $('#tab-' + v).setAttribute('aria-selected', String(v === b.dataset.view)); }
+    chat.setVisible(b.dataset.view === 'chat');
   });
   $('#refresh').addEventListener('click', () => load().catch(e => alertMsg(e)));
   $('#weeks').addEventListener('click', ev => { const b = ev.target.closest('[data-key]'); if (b) openSheet(b.dataset.key); });
