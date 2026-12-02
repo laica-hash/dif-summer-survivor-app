@@ -20,9 +20,12 @@ const store = () => getStore({ name: 'summer-survivor', consistency: 'strong' })
 const json = (data, status = 200) => Response.json(data, { status, headers: { 'cache-control': 'no-store' } });
 const isStaff = (u) => Array.isArray(u?.roles) && u.roles.includes(STAFF_ROLE);
 const testMode = () => process.env.SURVIVOR_TEST_MODE === 'true';
-// Dance buddies stay hidden from members unless SURVIVOR_BUDDIES = true in Netlify's environment variables
-const buddiesOn = () => process.env.SURVIVOR_BUDDIES === 'true';
-const badgeList = () => (buddiesOn() ? BADGES : BADGES.filter(b => b.id !== 'duo'));
+// Dance buddies stay hidden from members until staff switch them on (Classes & missions tab),
+// or SURVIVOR_BUDDIES = true is set in Netlify's environment variables
+const buddiesEnv = () => process.env.SURVIVOR_BUDDIES === 'true';
+const buddiesOn = (info) => buddiesEnv() || info?.buddies === true;
+const badgeList = (info) => (buddiesOn(info) ? BADGES : BADGES.filter(b => b.id !== 'duo'));
+const skyName = (info, w) => info?.sky?.['w' + w.n] || w.sky;
 const displayName = (u) => (u?.name || (u?.userMetadata && u.userMetadata.full_name) || (u?.email || 'Member').split('@')[0]).toString().slice(0, 60);
 
 async function readMember(id) {
@@ -208,7 +211,7 @@ function seasonFor(info, today, staff) {
     const open = staff || weekOpen(w, today);
     const missionOpen = staff || testMode() || today >= w.monday;
     return {
-      n: w.n, range: w.range, monday: w.monday, missionStars: w.mission, open, sky: w.sky,
+      n: w.n, range: w.range, monday: w.monday, missionStars: w.mission, open, sky: skyName(info, w),
       mission: missionOpen ? (info.missions?.['w' + w.n] || null) : null,
       missionOpen,
       days: w.days.map(d => ({ ...d, info: open ? withDefault(info.classes?.[d.key], d.key) : null, canClaim: open && (testMode() || claimWindowOpen(d.key, today)) })),
@@ -229,7 +232,7 @@ export default async (req) => {
       await touchProfile(user);
       const [info, people, meRec, feed, tonight] = await Promise.all([getInfo(), roster(), readMember(user.id), readChat(), tonightFor(user.id, today)]);
       const recs = new Map(people.map(p => [p.id, p.rec])), names = new Map(people.map(p => [p.id, p.name]));
-      const extraFor = (id) => { const r = recs.get(id) || {}; return { ...chatStats(feed, id), buddyNights: buddiesOn() ? buddyNights(r, r.buddy ? recs.get(r.buddy) : null).length : 0 }; };
+      const extraFor = (id) => { const r = recs.get(id) || {}; return { ...chatStats(feed, id), buddyNights: buddiesOn(info) ? buddyNights(r, r.buddy ? recs.get(r.buddy) : null).length : 0 }; };
       let mine = meRec.data || {};
       // Catch up on any badge earned since last time (e.g. through a buddy's check-in), and announce the rare ones
       if (mine.registeredAt && earnedBadges(mine, extraFor(user.id)).some(id => !mine.badges?.[id])) {
@@ -240,7 +243,7 @@ export default async (req) => {
       const board = rank(people.filter(p => p.rec.registeredAt).map(p => ({ id: p.id, name: p.name, ...score(p.rec) })))
         .map(p => ({ id: p.id, rank: p.rank, name: p.name, stars: p.stars, classes: p.classes, survivor: p.stars >= SURVIVOR_TARGET, me: p.id === user.id,
           badges: earnedBadges(recs.get(p.id), extraFor(p.id)).length, streak: currentStreak(recs.get(p.id), today), hasBuddy: !!recs.get(p.id)?.buddy }));
-      const myBuddy = buddiesOn() && mine.buddy && recs.get(mine.buddy) ? mine.buddy : null;
+      const myBuddy = buddiesOn(info) && mine.buddy && recs.get(mine.buddy) ? mine.buddy : null;
       const doneWeeks = WEEKS.filter(w => w.days[2].date < today);
       const recapWeek = doneWeeks.at(-1) || (testMode() ? WEEKS[0] : null);
       const meOnBoard = board.find(p => p.me);
@@ -251,14 +254,15 @@ export default async (req) => {
         mine: { days: mine.days || {}, missions: mine.missions || {}, size: mine.size || null, plan: mine.plan || null, registered: !!mine.registeredAt, resign2027: mine.resign2027 || null, ...score(mine),
           badges: earnedBadges(mine, extraFor(user.id)), streak: { current: currentStreak(mine, today), best: bestStreak(mine) } },
         buddy: myBuddy ? { id: myBuddy, name: names.get(myBuddy), nights: buddyNights(mine, recs.get(myBuddy)) } : null,
-        buddies: buddiesOn(),
-        buddyOut: buddiesOn() && mine.buddyOut && !myBuddy && recs.has(mine.buddyOut) && !recs.get(mine.buddyOut).buddy ? { id: mine.buddyOut, name: names.get(mine.buddyOut) || 'them' } : null,
-        buddyIn: myBuddy || !buddiesOn() ? [] : Object.entries(mine.buddyIn || {}).filter(([id]) => recs.has(id) && !recs.get(id).buddy).map(([id, name]) => ({ id, name: names.get(id) || name })),
+        buddies: buddiesOn(info),
+        announce: info.announce || '',
+        buddyOut: buddiesOn(info) && mine.buddyOut && !myBuddy && recs.has(mine.buddyOut) && !recs.get(mine.buddyOut).buddy ? { id: mine.buddyOut, name: names.get(mine.buddyOut) || 'them' } : null,
+        buddyIn: myBuddy || !buddiesOn(info) ? [] : Object.entries(mine.buddyIn || {}).filter(([id]) => recs.has(id) && !recs.get(id).buddy).map(([id, name]) => ({ id, name: names.get(id) || name })),
         sizes: SIZES, plans: PLANS, memberPlans: MEMBER_PLANS, regOpen: regOpen(today), regDeadline: REG_DEADLINE,
-        board, badgeList: badgeList(), tonight,
+        board, badgeList: badgeList(info), tonight,
         crew: { stars: board.reduce((n, p) => n + p.stars, 0), classes: board.reduce((n, p) => n + p.classes, 0), members: board.length },
         recaps: mine.registeredAt ? {
-          week: recapWeek && today <= LAST_DAY ? { n: recapWeek.n, sky: recapWeek.sky, ...recapFor(user.id, people, [recapWeek]) } : null,
+          week: recapWeek && today <= LAST_DAY ? { n: recapWeek.n, sky: skyName(info, recapWeek), ...recapFor(user.id, people, [recapWeek]) } : null,
           final: today >= LAST_DAY || testMode() ? { ...recapFor(user.id, people, WEEKS), rank: meOnBoard?.rank || null, members: board.length, bestStreak: bestStreak(mine), badges: earnedBadges(mine, extraFor(user.id)), buddy: myBuddy ? { name: names.get(myBuddy), nights: buddyNights(mine, recs.get(myBuddy)).length } : null } : null,
         } : null,
       });
@@ -266,7 +270,7 @@ export default async (req) => {
 
     // ----- Dance buddies: ask, accept, decline, cancel, end -----
     if (req.method === 'POST' && path === '/buddy') {
-      if (!buddiesOn()) return json({ error: 'Dance buddies aren’t switched on.' }, 404);
+      if (!buddiesOn(await getInfo())) return json({ error: 'Dance buddies aren’t switched on.' }, 404);
       const { action, id } = await req.json();
       const me = (await readMember(user.id)).data;
       if (!me.registeredAt) return json({ error: 'Confirm your registration first.' }, 403);
@@ -408,7 +412,8 @@ export default async (req) => {
 
       if (req.method === 'GET' && path === '/admin/roster') {
         const [info, people, tonight] = await Promise.all([getInfo(), roster({ withInvites: true }), tonightFor(null, today)]);
-        const filled = { classes: Object.fromEntries(Object.keys(DAY).map(k => [k, withDefault(info.classes?.[k], k)])), missions: info.missions || {} };
+        const filled = { classes: Object.fromEntries(Object.keys(DAY).map(k => [k, withDefault(info.classes?.[k], k)])), missions: info.missions || {},
+          sky: Object.fromEntries(WEEKS.map(w => ['w' + w.n, skyName(info, w)])), buddies: info.buddies === true, buddiesEnv: buddiesEnv(), announce: info.announce || '' };
         return json({ today, tonight, season: seasonFor(info, today, true), info: filled, plans: PLANS, members: people.map(p => ({ id: p.id, name: p.name, email: p.email, size: p.rec.size || null, plan: p.rec.plan || null, registered: !!p.rec.registeredAt, resign2027: p.rec.resign2027 || null, days: p.rec.days || {}, missions: p.rec.missions || {}, ...score(p.rec) })) });
       }
       if (req.method === 'POST' && path === '/admin/set') {
@@ -448,11 +453,12 @@ export default async (req) => {
       if (req.method === 'POST' && path === '/admin/info') {
         const body = await req.json();
         const clean = (v, n = 120) => (typeof v === 'string' ? v.slice(0, n) : '');
-        const info = { classes: {}, missions: {} };
+        const info = { classes: {}, missions: {}, sky: {}, buddies: body.buddies === true, announce: clean(body.announce, 200).trim() };
+        for (const w of WEEKS) { const s = clean(body.sky?.['w' + w.n], 40).trim(); if (s && s !== w.sky) info.sky['w' + w.n] = s; }
         for (const k of Object.keys(DAY)) { const c = body.classes?.[k] || {}; info.classes[k] = { name: clean(c.name), time: clean(c.time, 40), instructor: clean(c.instructor, 60), about: clean(c.about, 400) }; }
         for (const k of Object.keys(MISSION)) { const m = body.missions?.[k] || {}; info.missions[k] = { title: clean(m.title), about: clean(m.about, 400) }; }
         await store().setJSON('info', info);
-        return json({ ok: true, info });
+        return json({ ok: true, info: { ...info, sky: Object.fromEntries(WEEKS.map(w => ['w' + w.n, skyName(info, w)])), buddiesEnv: buddiesEnv() } });
       }
     }
     return json({ error: 'Not found' }, 404);

@@ -469,7 +469,13 @@ async function register() {
   } catch (e) { regBusy = false; renderReg(); err.textContent = e.message; }
 }
 
-function renderAll() { renderMe(); renderRecap(); renderTonight(); renderBuddy(); renderBadges(); renderInstall(); renderStarMap(); renderCrew(); renderBoard(); renderReg(); renderSheet(); chat?.refreshMission(); }
+// Studio announcement from the staff page. Hiding it lasts until the studio changes the message.
+function renderAnnounce() {
+  const text = S.announce || '', hidden = localStorage.getItem('ss-announce-off') === text;
+  $('#announce').classList.toggle('hidden', !text || hidden);
+  $('#announceText').textContent = text;
+}
+function renderAll() { renderAnnounce(); renderMe(); renderRecap(); renderTonight(); renderBuddy(); renderBadges(); renderInstall(); renderStarMap(); renderCrew(); renderBoard(); renderReg(); renderSheet(); chat?.refreshMission(); }
 
 function openSheet(key) {
   if (key === 'share' && storyUrl) { URL.revokeObjectURL(storyUrl); storyUrl = null; storyFile = null; }   // always a fresh card
@@ -606,6 +612,7 @@ async function load() {
     const b = ev.target.closest('[data-bd]'); if (b) buddyAct(b.dataset.bd, b.dataset.id, b);
   });
   $('#recap').addEventListener('click', openRecap);
+  $('#announceX').addEventListener('click', () => { localStorage.setItem('ss-announce-off', S.announce || ''); renderAnnounce(); });
   $('#me').addEventListener('click', ev => { if (ev.target.closest('[data-share]')) openSheet('share'); });
   $('#badges').addEventListener('click', ev => { const b = ev.target.closest('[data-key]'); if (b) openSheet(b.dataset.key); });
   $('#tonight').addEventListener('click', ev => { const b = ev.target.closest('[data-rsvp]'); if (b) rsvp(b.dataset.rsvp === '1', b); });

@@ -97,8 +97,15 @@ function recalc(m) {
 }
 
 function renderInfo() {
-  const c = R.info.classes || {}, ms = R.info.missions || {};
-  $('#infoForm').innerHTML = R.season.map(w => `<div class="card" style="margin-bottom:12px"><h2 style="font-size:26px;line-height:30px">WEEK ${w.n} · ${w.range}</h2><div class="grid2">` +
+  const c = R.info.classes || {}, ms = R.info.missions || {}, sky = R.info.sky || {};
+  $('#infoForm').innerHTML = `<div class="card settings-card" style="margin-bottom:12px"><h2 style="font-size:26px;line-height:30px">APP SETTINGS</h2>
+      <label class="lbl" for="announce">Announcement banner <span class="sub">(shown at the top of every member’s app · leave empty to hide)</span></label>
+      <textarea id="announce" maxlength="200" placeholder="e.g. No class Wed 30 Dec. Happy New Year! 🎆">${esc(R.info.announce)}</textarea>
+      <label class="check-row"><input type="checkbox" id="buddiesOn"${R.info.buddies || R.info.buddiesEnv ? ' checked' : ''}${R.info.buddiesEnv ? ' disabled' : ''}>
+        <span><b>Dance buddies</b><span class="sub">${R.info.buddiesEnv ? 'Switched on in Netlify (SURVIVOR_BUDDIES). Remove that setting to control it here.' : 'Members can pair up and earn the Dynamic Duo badge. Off = members never see it.'}</span></span></label></div>` +
+    R.season.map(w => `<div class="card" style="margin-bottom:12px"><h2 style="font-size:26px;line-height:30px">WEEK ${w.n} · ${w.range}</h2>
+      <label class="lbl" for="sky-w${w.n}">Star map name <span class="sub">(the constellation’s name)</span></label><input type="text" id="sky-w${w.n}" data-sky="w${w.n}" value="${esc(sky['w' + w.n])}" maxlength="40" style="margin-bottom:12px">
+      <div class="grid2">` +
     w.days.map(d => `<div><div class="eyebrow" style="color:var(--accent)">${esc(d.label)} · ${d.stars} star${d.stars > 1 ? 's' : ''}</div>
       <label class="lbl" for="${d.key}-n">Class</label><input type="text" id="${d.key}-n" data-f="${d.key}.name" value="${esc(c[d.key]?.name)}" maxlength="120">
       <label class="lbl" for="${d.key}-t">Time</label><input type="text" id="${d.key}-t" data-f="${d.key}.time" value="${esc(c[d.key]?.time)}" maxlength="40">
@@ -109,7 +116,8 @@ function renderInfo() {
       <label class="lbl" for="w${w.n}-a">What they do</label><textarea id="w${w.n}-a" data-m="w${w.n}.about" maxlength="400">${esc(ms['w' + w.n]?.about)}</textarea></div></div></div>`).join('');
 }
 async function saveInfo() {
-  const out = { classes: {}, missions: {} };
+  const out = { classes: {}, missions: {}, sky: {}, announce: $('#announce').value.trim(), buddies: $('#buddiesOn').checked && !R.info.buddiesEnv };
+  document.querySelectorAll('[data-sky]').forEach(el => { out.sky[el.dataset.sky] = el.value.trim(); });
   document.querySelectorAll('[data-f]').forEach(el => { const [k, f] = el.dataset.f.split('.'); (out.classes[k] ||= {})[f] = el.value.trim(); });
   document.querySelectorAll('[data-m]').forEach(el => { const [k, f] = el.dataset.m.split('.'); (out.missions[k] ||= {})[f] = el.value.trim(); });
   $('#saveInfo').disabled = true; $('#infoMsg').textContent = 'Saving…';
