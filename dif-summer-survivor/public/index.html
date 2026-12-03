@@ -29,8 +29,18 @@
   <header class="top">
     <a class="brand-logo hidden" id="brandLogo" href="/" aria-label="Summer Survivor home"><img src="/img/dif-logo.png" alt="Dance it Forward Studios" width="480" height="376"></a>
     <div class="top-actions">
-      <a href="/staff.html" id="staffLink" class="link hidden">Staff</a>
-      <button class="link hidden" id="out">Log out</button>
+      <div class="menu-wrap hidden" id="menuWrap">
+        <button type="button" class="link menu-btn" id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="menu">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button>
+        <div class="menu hidden" id="menu" role="menu" aria-label="Menu">
+          <button type="button" role="menuitem" data-menu="settings"><span aria-hidden="true">⚙️</span>Settings</button>
+          <button type="button" role="menuitem" data-menu="share" class="hidden" id="menuShare"><span aria-hidden="true">📸</span>Share my summer</button>
+          <button type="button" role="menuitem" data-menu="rules"><span aria-hidden="true">ℹ️</span>How it works</button>
+          <a href="/staff.html" role="menuitem" id="staffLink" class="hidden"><span aria-hidden="true">🗝️</span>Staff page</a>
+          <hr>
+          <button type="button" role="menuitem" id="out"><span aria-hidden="true">👋</span>Log out</button>
+        </div>
+      </div>
     </div>
   </header>
   <div id="auth" data-context="member"></div>

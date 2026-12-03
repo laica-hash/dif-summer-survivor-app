@@ -1,7 +1,8 @@
 // Studio light effects, matched to the DIF pipeline dashboard:
 // a gold spotlight that follows the mouse, a soft glow where you tap on phones,
 // and confetti / sparkle bursts on one canvas whose loop sleeps when idle.
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Reduced motion, or Sparkles & lights switched off in Settings (body.calm)
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('calm');
 const COLORS = ['#FFBD59', '#F2CD95', '#FFFFFF', '#B38CFF', '#FF9F43'];
 
 let canvas, ctx, dpr = 1, running = false;

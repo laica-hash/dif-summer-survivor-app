@@ -26,6 +26,23 @@ const buddiesEnv = () => process.env.SURVIVOR_BUDDIES === 'true';
 const buddiesOn = (info) => buddiesEnv() || info?.buddies === true;
 const badgeList = (info) => (buddiesOn(info) ? BADGES : BADGES.filter(b => b.id !== 'duo'));
 const skyName = (info, w) => info?.sky?.['w' + w.n] || w.sky;
+// ----- Profiles: a photo (photo/<id>, a small JPEG the app makes) and a favourite dance style -----
+const DANCES = ['Salsa', 'Bachata', 'Cha cha', 'Rumba', 'Samba', 'Jive', 'Swing', 'Waltz', 'Foxtrot', 'Tango', 'Quickstep', 'Wedding dance'];
+const PHOTO_MAX = 200 * 1024;   // bytes, after the app shrinks it to 320×320
+const PHOTOS_KEY = 'photos';    // { <user id>: <version> }, so chat can show photos without reading every member
+let PHOTOS = {};
+const photoUrl = (id, v) => (v ? `/api/photo/${encodeURIComponent(id)}?v=${v}` : null);
+async function readPhotos() { return (await store().get(PHOTOS_KEY, { type: 'json', consistency: 'strong' })) || {}; }
+async function setPhotoIndex(id, v) {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const res = await store().getWithMetadata(PHOTOS_KEY, { type: 'json', consistency: 'strong' });
+    const next = { ...(res?.data || {}) };
+    if (v) next[id] = v; else delete next[id];
+    const w = await store().setJSON(PHOTOS_KEY, next, res?.etag ? { onlyIfMatch: res.etag } : { onlyIfNew: true });
+    if (w.modified) return;
+  }
+  throw new Error('Busy, please try again');
+}
 const displayName = (u) => (u?.name || (u?.userMetadata && u.userMetadata.full_name) || (u?.email || 'Member').split('@')[0]).toString().slice(0, 60);
 
 async function readMember(id) {
@@ -72,7 +89,7 @@ async function roster({ withInvites = false } = {}) {
       for (const u of await allUsers()) {
         if (isStaff(u)) { people.delete(u.id); continue; }
         const p = people.get(u.id);
-        if (p) { p.name = displayName(u); p.email = u.email || p.email; }
+        if (p) { p.name = p.rec.nickname || displayName(u); p.email = u.email || p.email; }
         else people.set(u.id, { id: u.id, name: displayName(u), email: u.email || '', rec: {} });
       }
     } catch (e) { console.error('Identity admin list failed (showing registered members only):', e?.message); }
@@ -113,7 +130,7 @@ async function readChat() {
 }
 function chatView(feed, uid, staff) {
   return feed.msgs.slice(-CHAT_SHOWN).reverse().map(m => ({
-    id: m.id, name: m.name, staff: !!m.staff, kind: m.kind, text: m.text, at: m.at,
+    id: m.id, name: m.name, staff: !!m.staff, kind: m.kind, text: m.text, at: m.at, photo: m.uid ? photoUrl(m.uid, PHOTOS[m.uid]) : null,
     mine: !!uid && m.uid === uid, canDelete: staff || (!!uid && m.uid === uid),
     reacts: REACTS.map(e => { const who = m.reacts?.[e] || []; return { e, n: who.length, me: who.includes(uid) }; }).filter(r => r.n),
   }));
@@ -224,10 +241,41 @@ export default async (req) => {
   const path = url.pathname.replace(/^\/api/, '');
   const user = await getUser();
   if (!user) return json({ error: 'Please log in' }, 401);
+  // A name the member picked in Settings wins over their sign-up name everywhere (board, chat, RSVPs)
+  try { const nick = (await readMember(user.id)).data.nickname; if (nick) user.name = nick; } catch (e) { /* keep the sign-up name */ }
   const staff = isStaff(user);
   const today = sydneyToday();
 
   try {
+    if (path === '/me' || path === '/chat' || path.startsWith('/chat/')) { try { PHOTOS = await readPhotos(); } catch (e) { /* chat still works without photos */ } }
+
+    // ----- Profile photos: signed-in members only -----
+    if (req.method === 'GET' && path.startsWith('/photo/')) {
+      const id = decodeURIComponent(path.slice(7));
+      const res = id ? await store().getWithMetadata('photo/' + id, { type: 'arrayBuffer' }) : null;
+      if (!res?.data) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+      return new Response(res.data, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } });
+    }
+    if (req.method === 'POST' && path === '/profile/photo') {
+      const body = await req.json().catch(() => ({}));
+      if (body.remove === true) {
+        await store().delete('photo/' + user.id);
+        await updateMember(user.id, rec => { delete rec.photo; });
+        await setPhotoIndex(user.id, null);
+        return json({ ok: true, photo: null });
+      }
+      const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(typeof body.image === 'string' ? body.image : '');
+      if (!m) return json({ error: 'That photo didn’t come through. Try another one.' }, 400);
+      const buf = Buffer.from(m[1], 'base64');
+      if (buf.length > PHOTO_MAX) return json({ error: 'That photo is too big. Try another one.' }, 400);
+      if (buf[0] !== 0xFF || buf[1] !== 0xD8 || buf[2] !== 0xFF) return json({ error: 'That photo didn’t come through. Try another one.' }, 400);
+      const v = Date.now();
+      await store().set('photo/' + user.id, buf);
+      await updateMember(user.id, rec => { rec.photo = v; });
+      await setPhotoIndex(user.id, v);
+      return json({ ok: true, photo: photoUrl(user.id, v) });
+    }
+
     if (req.method === 'GET' && path === '/me') {
       await touchProfile(user);
       const [info, people, meRec, feed, tonight] = await Promise.all([getInfo(), roster(), readMember(user.id), readChat(), tonightFor(user.id, today)]);
@@ -242,13 +290,15 @@ export default async (req) => {
       }
       const board = rank(people.filter(p => p.rec.registeredAt).map(p => ({ id: p.id, name: p.name, ...score(p.rec) })))
         .map(p => ({ id: p.id, rank: p.rank, name: p.name, stars: p.stars, classes: p.classes, survivor: p.stars >= SURVIVOR_TARGET, me: p.id === user.id,
+          photo: photoUrl(p.id, recs.get(p.id)?.photo), dance: recs.get(p.id)?.dance || null,
           badges: earnedBadges(recs.get(p.id), extraFor(p.id)).length, streak: currentStreak(recs.get(p.id), today), hasBuddy: !!recs.get(p.id)?.buddy }));
       const myBuddy = buddiesOn(info) && mine.buddy && recs.get(mine.buddy) ? mine.buddy : null;
       const doneWeeks = WEEKS.filter(w => w.days[2].date < today);
       const recapWeek = doneWeeks.at(-1) || (testMode() ? WEEKS[0] : null);
       const meOnBoard = board.find(p => p.me);
       return json({
-        user: { id: user.id, name: displayName(user), staff },
+        user: { id: user.id, name: displayName(user), staff, photo: photoUrl(user.id, mine.photo), dance: mine.dance || null },
+        dances: DANCES,
         today, testMode: testMode(), target: SURVIVOR_TARGET,
         season: seasonFor(info, today, staff),
         mine: { days: mine.days || {}, missions: mine.missions || {}, size: mine.size || null, plan: mine.plan || null, registered: !!mine.registeredAt, resign2027: mine.resign2027 || null, ...score(mine),
@@ -306,6 +356,19 @@ export default async (req) => {
         return json({ ok: true });
       }
       return json({ error: 'Unknown action' }, 400);
+    }
+
+    // ----- Settings: change your name on the leaderboard and chat, and your favourite dance style -----
+    if (req.method === 'POST' && path === '/profile') {
+      const body = await req.json().catch(() => ({}));
+      const name = (typeof body.name === 'string' ? body.name : '').replace(/\s+/g, ' ').trim();
+      if (name.length < 2) return json({ error: 'Your name needs at least 2 letters.' }, 400);
+      if (name.length > 40) return json({ error: 'Keep your name under 40 characters.' }, 400);
+      if (/summer\s*survivor/i.test(name)) return json({ error: 'That name is taken by the app. Pick another.' }, 400);
+      const dance = body.dance === undefined ? undefined : (body.dance || null);
+      if (dance && !DANCES.includes(dance)) return json({ error: 'Pick a dance style from the list.' }, 400);
+      await updateMember(user.id, rec => { rec.nickname = name; rec.name = name; if (dance !== undefined) { if (dance) rec.dance = dance; else delete rec.dance; } });
+      return json({ ok: true, name, dance: dance ?? null });
     }
 
     if (req.method === 'POST' && path === '/rsvp') {

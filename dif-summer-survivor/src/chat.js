@@ -9,6 +9,8 @@ const TRASH = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24
 
 export const initials = (n) => (String(n || '?').trim().split(/\s+/).filter(w => /\p{L}/u.test(w[0])).slice(0, 2).map(w => w[0]).join('') || '?').toUpperCase();
 export const hue = (n) => { let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return [42, 32, 270, 290, 18, 320, 200][h % 7]; };
+// A member's round face: their profile photo over their coloured initials (the initials show if the photo can't load)
+export const face = (name, photo, cls = '', attrs = '') => `<span class="avatar${cls ? ' ' + cls : ''}" style="--h:${hue(name)}"${attrs}>${esc(initials(name))}${photo ? `<img src="${esc(photo)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}</span>`;
 function ago(iso) {
   const s = (Date.now() - Date.parse(iso)) / 1000;
   if (s < 60) return 'now';
@@ -36,7 +38,7 @@ export function createChat({ getNames = () => [], getMission = () => null, onPos
     const time = `<time datetime="${esc(m.at)}">${ago(m.at)}</time>`;
     if (m.kind === 'auto') return `<li class="post auto${fresh}"><span class="auto-star" aria-hidden="true">${STAR}</span><div class="post-body"><p>${esc(m.text)}</p><div class="post-foot">${time}${row}</div></div>${del}</li>`;
     const tag = m.kind === 'win' ? '<span class="kind kind-win">Win</span>' : m.kind === 'hype' ? '<span class="kind kind-hype">Hype</span>' : '';
-    return `<li class="post k-${esc(m.kind)}${m.mine ? ' mine' : ''}${fresh}"><span class="avatar" style="--h:${hue(m.name)}" aria-hidden="true">${esc(initials(m.name))}</span>` +
+    return `<li class="post k-${esc(m.kind)}${m.mine ? ' mine' : ''}${fresh}">${face(m.name, m.photo, '', ' aria-hidden="true"')}` +
       `<div class="post-body"><div class="post-meta"><b>${esc(m.name)}${m.mine ? ' <span class="you">(you)</span>' : ''}</b>${m.staff ? '<span class="badge">Studio</span>' : ''}${tag}${time}</div><p>${esc(m.text)}</p>${row}</div>${del}</li>`;
   }
 

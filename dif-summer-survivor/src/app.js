@@ -1,13 +1,31 @@
 import { ensureUser, api, esc, STAR, signOut } from './auth.js';
-import { updateUser } from '@netlify/identity';
+import { updateUser, requestPasswordRecovery } from '@netlify/identity';
+
+// Shown in Settings › Fix a problem, so the studio can tell which build a member has. Bump when you deploy.
+const APP_VERSION = '2026.12.03';
 import { initFx, confetti, sparkle } from './fx.js';
-import { createChat, initials, hue } from './chat.js';
+import { createChat, initials, hue, face } from './chat.js';
 import { storyCard } from './story.js';
 import { renderSky } from './sky.js';
 import { createWrapped, finalSlides, weekSlides } from './wrapped.js';
 
+// ----- Settings (saved on this phone) -----
+const SET_KEY = 'ss-settings';
+const SET_DEFAULTS = { effects: true, buzz: true, intro: true, chatDot: true, celebrate: true, announce: true, textSize: 'normal' };
+let settings = { ...SET_DEFAULTS };
+try { Object.assign(settings, JSON.parse(localStorage.getItem(SET_KEY) || '{}')); } catch (e) { /* bad saved value: use defaults */ }
+function saveSettings() { localStorage.setItem(SET_KEY, JSON.stringify(settings)); applySettings(); }
+function applySettings() {
+  const b = document.body;
+  b.classList.toggle('calm', !settings.effects);
+  b.classList.toggle('no-chat-dot', !settings.chatDot);
+  b.classList.toggle('txt-large', settings.textSize === 'large');
+  b.classList.toggle('txt-xl', settings.textSize === 'xl');
+}
+applySettings();
+
 // A little buzz on phones for the big moments (Android; iPhones ignore it)
-const buzz = (p = 18) => { try { navigator.vibrate?.(p); } catch (e) {} };
+const buzz = (p = 18) => { if (!settings.buzz) return; try { navigator.vibrate?.(p); } catch (e) {} };
 let toastT = 0;
 function toast(text) {
   const t = document.getElementById('toast');
@@ -23,6 +41,8 @@ let lastGain = 0;
 let welcomed = true;
 let firstLoad = true;
 let chat = null;
+let accountEmail = '';
+let lastSync = 0;      // when /me last loaded, for Settings › Fix a problem
 const VIEWS = ['map', 'chat', 'board', 'rules'];
 function showView(view, { jump = false } = {}) {
   const reg = !!(S && S.mine.registered);
@@ -151,7 +171,7 @@ function celebrateBadges() {
   const k = 'ss-badges-' + S.user.id, now = S.mine.badges || [];
   const seen = localStorage.getItem(k);
   localStorage.setItem(k, JSON.stringify(now));
-  if (seen === null) return;
+  if (seen === null || !settings.celebrate) return;
   const fresh = now.filter(id => !JSON.parse(seen).includes(id));
   if (!fresh.length) return;
   const b = S.badgeList.find(x => x.id === fresh[0]);
@@ -169,7 +189,7 @@ function rankUp() {
   const k = 'ss-board-' + S.user.id, above = S.board.filter(p => p.rank < me.rank).map(p => p.name);
   const prev = JSON.parse(localStorage.getItem(k) || 'null');
   localStorage.setItem(k, JSON.stringify({ rank: me.rank, above }));
-  if (!prev || me.rank >= prev.rank) return;
+  if (!prev || me.rank >= prev.rank || !settings.celebrate) return;
   const passed = (prev.above || []).filter(n => !above.includes(n) && n !== S.user.name);
   setTimeout(() => {
     burst('UP TO #' + me.rank, true); buzz([20, 50, 20]);
@@ -221,7 +241,7 @@ function renderBuddySheet() {
   $('#shTitle').textContent = 'CHOOSE YOUR BUDDY';
   const free = S.board.filter(p => !p.me && !p.hasBuddy);
   body.innerHTML = free.length ? `<p class="sub" style="margin:0">Pick someone you dance with. They’ll get a request to accept.</p>
-    <div class="pick-list">${free.map(p => `<button type="button" class="pick" data-bd="ask" data-id="${esc(p.id)}"><span class="avatar" style="--h:${hue(p.name)}">${esc(initials(p.name))}</span><span>${esc(p.name)}</span><small>${p.stars}★</small></button>`).join('')}</div><p class="err" id="shErr" role="alert"></p>`
+    <div class="pick-list">${free.map(p => `<button type="button" class="pick" data-bd="ask" data-id="${esc(p.id)}">${face(p.name, p.photo)}<span>${esc(p.name)}</span><small>${p.stars}★</small></button>`).join('')}</div><p class="err" id="shErr" role="alert"></p>`
     : '<p class="sub" style="margin:0">Everyone’s paired up right now. Check back soon!</p>';
 }
 async function buddyAct(action, id, btn) {
@@ -369,8 +389,8 @@ setInterval(() => { const el = document.getElementById('tnWhen'); if (el && S?.t
 function renderBoard() {
   $('#board').innerHTML = S.board.length ? S.board.map((p, i) => {
     const pct = Math.min(100, p.stars / S.target * 100);
-    return `<div class="row${i === 0 && p.stars ? ' first' : ''}${p.stars && p.rank <= 3 ? ' podium r' + p.rank : ''}${p.me ? ' mine' : ''}"><span class="rank">${p.rank}</span>
-      <div class="who"><div class="line"><span class="name">${esc(p.name)}${p.me ? ' (you)' : ''}</span><span class="row-tags">${p.streak >= 2 ? `<span class="mini" title="${p.streak}-night streak">🔥${p.streak}</span>` : ''}${p.badges ? `<span class="mini" title="${p.badges} badges">🏅${p.badges}</span>` : ''}${i === 0 && p.stars ? '<span class="badge line">Ultimate leader</span>' : ''}${p.survivor ? '<span class="badge">Survivor</span>' : ''}</span></div>
+    return `<div class="row${i === 0 && p.stars ? ' first' : ''}${p.stars && p.rank <= 3 ? ' podium r' + p.rank : ''}${p.me ? ' mine' : ''}"><span class="rank">${p.rank}</span>${face(p.name, p.photo, 'sm', ' aria-hidden="true"')}
+      <div class="who"><div class="line"><span class="name">${esc(p.name)}${p.me ? ' (you)' : ''}${p.dance ? `<small class="dance">💃 ${esc(p.dance)}</small>` : ''}</span><span class="row-tags">${p.streak >= 2 ? `<span class="mini" title="${p.streak}-night streak">🔥${p.streak}</span>` : ''}${p.badges ? `<span class="mini" title="${p.badges} badges">🏅${p.badges}</span>` : ''}${i === 0 && p.stars ? '<span class="badge line">Ultimate leader</span>' : ''}${p.survivor ? '<span class="badge">Survivor</span>' : ''}</span></div>
       <div class="bar" style="height:6px"><i style="width:${pct}%"></i></div></div>
       <span class="pts">${p.stars}${STAR}</span></div>`;
   }).join('') : '<p class="sub">No one on the board yet.</p>';
@@ -378,9 +398,258 @@ function renderBoard() {
 
 function findDay(key) { for (const w of S.season) for (const d of w.days) if (d.key === key) return { d, w }; return null; }
 
+// ----- Menu -----
+function toggleMenu(open) {
+  const m = $('#menu'), btn = $('#menuBtn');
+  open ??= m.classList.contains('hidden');
+  m.classList.toggle('hidden', !open);
+  btn.setAttribute('aria-expanded', String(open));
+  if (open) m.querySelector('[role="menuitem"]:not(.hidden)')?.focus();
+}
+function menuAct(what) {
+  toggleMenu(false);
+  if (what === 'settings') openSheet('settings');
+  else if (what === 'share') openSheet('share');
+  else if (what === 'rules') { showView('rules', { jump: true }); }
+}
+
+// ----- Settings: grouped list with sub-pages (profile, password, notifications, display, help, about) -----
+let setPage = 'main';
+const CHEV = '<svg class="chev" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+const OUT_ICO = '<svg class="chev" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+const ico = (e, h) => `<span class="set-ico" style="--h:${h}" aria-hidden="true">${e}</span>`;
+const swRow = (key, e, h, title, sub) => `<label class="set-row">${ico(e, h)}<span class="set-txt"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>
+  <input type="checkbox" class="switch" data-set="${key}"${settings[key] ? ' checked' : ''}></label>`;
+const navRow = (page, e, h, title, value = '') => `<button type="button" class="set-row" data-set-page="${page}">${ico(e, h)}<span class="set-txt"><b>${title}</b></span>${value ? `<span class="set-val">${value}</span>` : ''}${CHEV}</button>`;
+const group = (label, rows, foot = '') => `<section class="set-sec">${label ? `<h4 class="set-label">${label}</h4>` : ''}<div class="set-group">${rows}</div>${foot ? `<p class="set-foot">${foot}</p>` : ''}</section>`;
+const TEXT_SIZES = { normal: 'Normal', large: 'Large', xl: 'Extra large' };
+const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+
+function renderSettings() {
+  const body = $('#shBody'), name = S?.user.name || 'Survivor';
+  const back = (t) => `<button type="button" class="set-back" data-set-page="main">${CHEV.replace('M9 6l6 6-6 6', 'M15 6l-6 6 6 6')} Settings</button><h4 class="set-title">${t}</h4>`;
+  $('#shEyebrow').textContent = 'Summer Survivor';
+  $('#shTitle').textContent = 'SETTINGS';
+
+  if (setPage === 'profile') {
+    const photo = S?.user.photo, dance = S?.user.dance || '';
+    body.innerHTML = `${back('Your profile')}
+      <div class="set-hero">${face(name, photo, 'big')}
+        <div class="set-photo-btns">
+          <label class="btn small" for="setPhoto">${photo ? 'Change photo' : 'Add a photo'}</label>
+          <input type="file" id="setPhoto" accept="image/*" class="sr-only">
+          ${photo ? '<button type="button" class="btn small" data-set-photo-rm>Remove</button>' : ''}
+        </div>
+        <p class="set-note" id="setPhotoMsg" role="status">Every Survivor sees it on the leaderboard and in chat.</p></div>
+      <form class="set-form" id="setNameForm">
+        <label class="lbl" for="setName">Your name on the leaderboard and chat</label>
+        <input type="text" id="setName" maxlength="40" autocomplete="name" value="${esc(name)}" required>
+        <p class="set-note">Every Survivor sees this name. Your colour comes from your name, so it may change too.</p>
+        <label class="lbl" for="setDance">Favourite dance style</label>
+        <select id="setDance"><option value="">Not set</option>${(S?.dances || []).map(d => `<option${d === dance ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select>
+        <p class="set-note">Shows under your name on the leaderboard.</p>
+        <label class="lbl">Email</label><div class="set-static">${esc(accountEmail || '—')}</div>
+        <p class="set-note">To change your email, talk to the studio.</p>
+        <p class="err" id="shErr" role="alert"></p>
+        <button class="btn primary" type="submit">Save profile</button>
+      </form>`;
+    return;
+  }
+  if (setPage === 'password') {
+    body.innerHTML = `${back('Change password')}
+      <form class="set-form" id="setPwForm">
+        <label class="lbl" for="setPw1">New password</label><input type="password" id="setPw1" minlength="8" autocomplete="new-password" required>
+        <label class="lbl" for="setPw2">Type it again</label><input type="password" id="setPw2" minlength="8" autocomplete="new-password" required>
+        <p class="set-note">At least 8 characters. You’ll stay signed in on this phone.</p>
+        <p class="err" id="shErr" role="alert"></p>
+        <button class="btn primary" type="submit">Save password</button>
+      </form>
+      ${group('Forgot your password?', `<button type="button" class="set-row" data-set-forgot>${ico('📧', 200)}<span class="set-txt"><b>Email me a reset link</b><small>Sent to ${esc(accountEmail || 'your email')}. Open it on any phone to pick a new password.</small></span>${CHEV}</button>`,
+        'Logged out and can’t get back in? On the sign-in screen, type your email and tap “Forgot password?”. No email after 10 minutes? Check spam, or ask the studio to send a new invite.')}`;
+    return;
+  }
+  if (setPage === 'fix') {
+    const online = navigator.onLine;
+    const ago = !lastSync ? 'Not yet' : (() => { const m = Math.round((Date.now() - lastSync) / 60000); return m < 1 ? 'Just now' : m < 60 ? `${m} min ago` : new Date(lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); })();
+    const act = (key, e, h, title, sub, icon = CHEV) => `<button type="button" class="set-row" data-set-fix="${key}">${ico(e, h)}<span class="set-txt"><b>${title}</b><small>${sub}</small></span>${icon}</button>`;
+    body.innerHTML = `${back('Fix a problem')}
+      ${group('Status', `<div class="set-row"><span class="set-txt"><b>Connection</b></span><span class="set-val ${online ? 'ok' : 'bad'}">${online ? '● Online' : '● Offline'}</span></div>
+        <div class="set-row"><span class="set-txt"><b>Stars last updated</b></span><span class="set-val">${ago}</span></div>
+        <div class="set-row"><span class="set-txt"><b>Opened in</b></span><span class="set-val">${isInstalled() ? 'Home-screen app' : 'Web browser'}</span></div>
+        <div class="set-row"><span class="set-txt"><b>App version</b></span><span class="set-val">${APP_VERSION}</span></div>`,
+        online ? '' : 'You’re offline. Ticks and chat will work again once you’re back on Wi-Fi or data.')}
+      ${group('Try these first', act('sync', '🔄', 140, 'Refresh my stars', 'Missing a tick or the board looks old? Fetch the latest from the studio.') +
+        act('reload', '♻️', 100, 'Reload the app', 'Gets the newest version. Fixes most glitches and blank screens.') +
+        act('wipe', '🧹', 0, 'Clear this phone', 'Wipes saved settings and logs you out here. Your stars are safe with the studio.'))}
+      ${group('Still stuck?', act('copy', '📋', 260, 'Copy details for the studio', 'Version, phone and browser info, to paste in your message.') +
+        `<a class="set-row" href="https://ig.me/m/danceitforwardstudios" target="_blank" rel="noopener">${ico('💌', 340)}<span class="set-txt"><b>Message the studio</b><small>On Instagram @danceitforwardstudios</small></span>${OUT_ICO}</a>`)}`;
+    return;
+  }
+  if (setPage === 'notifications') {
+    body.innerHTML = `${back('Notifications')}
+      ${group('In the app', swRow('chatDot', '💬', 330, 'New chat messages', 'Show a number on Chat when there’s something new.') +
+        swRow('celebrate', '🎉', 40, 'Celebrations', 'Pop-ups when you unlock a badge or climb the board.') +
+        swRow('announce', '📣', 200, 'Studio messages', 'Show announcements from the studio at the top.'))}`;
+    return;
+  }
+  if (setPage === 'display') {
+    body.innerHTML = `${back('Display')}
+      ${group('Text size', `<div class="set-row">${ico('🔠', 260)}<span class="set-txt"><b>Text size</b></span></div>
+        <div class="set-row set-choices" role="radiogroup" aria-label="Text size">${Object.entries(TEXT_SIZES).map(([k, t]) => `<button type="button" role="radio" aria-checked="${settings.textSize === k}" data-set-text="${k}" class="txt-${k}">${t}</button>`).join('')}</div>`)}
+      ${group('Effects', swRow('effects', '✨', 45, 'Sparkles &amp; lights', 'Confetti, sparkles and the moving studio lights.') +
+        swRow('intro', '💡', 280, 'Opening logo', 'Play the neon logo when you open Survivor.'))}
+      ${group('Star map', `<div class="set-row">${ico('🗺️', 160)}<span class="set-txt"><b>Opens as</b></span>
+        <div class="seg" role="group" aria-label="Star map opens as"><button type="button" data-set-map="sky" aria-pressed="${mapMode === 'sky'}">✦ Sky</button><button type="button" data-set-map="list" aria-pressed="${mapMode === 'list'}">☰ List</button></div></div>`)}`;
+    return;
+  }
+  if (setPage === 'help') {
+    const hiddenTips = !!localStorage.getItem('ss-install-off') || (S?.announce && localStorage.getItem('ss-announce-off') === S.announce);
+    const installRow = isInstalled() ? `<div class="set-row">${ico('📱', 140)}<span class="set-txt"><b>On your home screen</b><small>You’re using the app version. Nice!</small></span></div>`
+      : installPrompt ? `<button type="button" class="set-row" data-set-install>${ico('📱', 140)}<span class="set-txt"><b>Add to home screen</b><small>Opens like an app, one tap away.</small></span>${CHEV}</button>`
+      : `<div class="set-row">${ico('📱', 140)}<span class="set-txt"><b>Add to home screen</b><small>${/iphone|ipad|ipod/i.test(navigator.userAgent) ? 'In Safari, tap Share, then “Add to Home Screen”.' : 'Open your browser menu, then “Add to Home screen” or “Install app”.'}</small></span></div>`;
+    body.innerHTML = `${back('Help &amp; support')}
+      ${group('', `<button type="button" class="set-row" data-menu="rules">${ico('ℹ️', 210)}<span class="set-txt"><b>How Summer Survivor works</b><small>Stars, bonus days, missions and prizes.</small></span>${CHEV}</button>
+        <a class="set-row" href="https://ig.me/m/danceitforwardstudios" target="_blank" rel="noopener">${ico('💌', 340)}<span class="set-txt"><b>Message the studio</b><small>On Instagram @danceitforwardstudios</small></span>${OUT_ICO}</a>
+        <button type="button" class="set-row" data-set-page="password">${ico('🔑', 45)}<span class="set-txt"><b>Forgot or change password</b><small>Pick a new one, or get a reset link by email.</small></span>${CHEV}</button>
+        <button type="button" class="set-row" data-set-page="fix">${ico('🛠️', 20)}<span class="set-txt"><b>Something not working?</b><small>Refresh, reload or clear the app on this phone.</small></span>${CHEV}</button>
+        ${installRow}
+        ${hiddenTips ? `<button type="button" class="set-row" data-set-tips>${ico('💡', 50)}<span class="set-txt"><b>Show hidden tips again</b><small>Brings back the messages you closed.</small></span>${CHEV}</button>` : ''}`,
+        'Missing stars, a wrong singlet size or a membership question? The studio can fix it for you.')}`;
+    return;
+  }
+  if (setPage === 'about') {
+    body.innerHTML = `${back('About')}
+      <div class="set-hero"><img src="/img/icon-192.png" alt="" width="72" height="72" class="set-appicon"><b>Summer Survivor</b><span class="sub">by Dance It Forward Studios</span></div>
+      ${group('', `<div class="set-row"><span class="set-txt"><b>Season</b></span><span class="set-val">21 Dec 2026 – 27 Jan 2027</span></div>
+        <div class="set-row"><span class="set-txt"><b>Stars to survive</b></span><span class="set-val">${S?.target || 20}</span></div>
+        <a class="set-row" href="https://www.instagram.com/danceitforwardstudios/" target="_blank" rel="noopener"><span class="set-txt"><b>Instagram</b></span><span class="set-val">@danceitforwardstudios</span>${OUT_ICO}</a>`)}
+      ${group('What other Survivors see', `<div class="set-row"><span class="set-txt"><small>Your name, stars, streak and badges on the leaderboard, whether you’re coming to class, and your chat posts. Your email, membership and singlet size are only seen by the studio.</small></span></div>`)}
+      ${group('This phone', `<button type="button" class="set-row" data-set-reset><span class="set-txt"><b>Reset settings</b><small>Put every setting on this phone back to how it started.</small></span>${CHEV}</button>`)}`;
+    return;
+  }
+
+  // Main page
+  const plan = (S?.plans || []).find(p => p.id === S?.mine.plan);
+  body.innerHTML = `<button type="button" class="set-profile" data-set-page="profile">${face(name, S?.user.photo, 'big')}
+      <span class="set-txt"><b>${esc(name)}</b><small>${esc(accountEmail || 'Signed in')}${S?.user.dance ? ' · 💃 ' + esc(S.user.dance) : ''}</small><small class="set-edit">${S?.user.photo ? 'Edit profile' : 'Add a photo · Edit profile'}</small></span>${CHEV}</button>
+    ${group('Account', navRow('password', '🔑', 45, 'Change password') +
+      `<div class="set-row">${ico('🎟️', 280)}<span class="set-txt"><b>2027 membership</b></span><span class="set-val">${esc(plan ? plan.label : 'Not registered')}</span></div>` +
+      `<div class="set-row">${ico('👕', 200)}<span class="set-txt"><b>Singlet size</b></span><span class="set-val">${esc(S?.mine.size || '—')}</span></div>`,
+      'Membership and singlet size are locked in. Ask the studio to change them.')}
+    ${group('Preferences', navRow('notifications', '🔔', 0, 'Notifications') +
+      navRow('display', '🎨', 260, 'Display', TEXT_SIZES[settings.textSize]) +
+      swRow('buzz', '📳', 140, 'Vibration', 'A buzz for big moments (Android).'))}
+    ${group('Support', navRow('help', '🛟', 200, 'Help &amp; support') + navRow('fix', '🛠️', 20, 'Fix a problem', navigator.onLine ? '' : 'Offline') + navRow('about', '⭐', 45, 'About'))}
+    <button type="button" class="btn set-logout" data-set-out>Log out</button>`;
+}
+async function saveName(form) {
+  const err = $('#shErr'), name = form.querySelector('#setName').value.replace(/\s+/g, ' ').trim(), btn = form.querySelector('[type="submit"]');
+  const dance = form.querySelector('#setDance')?.value || '';
+  if (name === S.user.name && dance === (S.user.dance || '')) { setPage = 'main'; renderSettings(); return; }
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    await api('/profile', { name, dance });
+    if (name !== S.user.name) { try { await updateUser({ data: { full_name: name } }); } catch (e) { /* the server copy is what counts */ } }
+    await load(); setPage = 'main'; renderSettings(); toast('Profile saved ✓');
+  } catch (e) { err.textContent = e.message; btn.disabled = false; btn.textContent = 'Save profile'; }
+}
+// Profile photo: cropped to a centred square and shrunk to 320×320 JPEG on the phone, so uploads stay small
+function squareJpeg(file, size = 320) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const s = Math.min(img.naturalWidth, img.naturalHeight);
+      const c = document.createElement('canvas'); c.width = c.height = size;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#1D1029'; ctx.fillRect(0, 0, size, size);
+      ctx.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      let q = 0.85, out = c.toDataURL('image/jpeg', q);
+      while (out.length > 250000 && q > 0.4) { q -= 0.15; out = c.toDataURL('image/jpeg', q); }
+      resolve(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('That file isn’t a photo this phone can open. Try a JPEG or PNG.')); };
+    img.src = url;
+  });
+}
+async function savePhoto(input) {
+  const file = input.files?.[0], msg = $('#setPhotoMsg');
+  if (!file) return;
+  if (!file.type.startsWith('image/')) { msg.textContent = 'Pick a photo (JPEG, PNG or HEIC).'; return; }
+  msg.textContent = 'Uploading…';
+  try {
+    const image = await squareJpeg(file);
+    await api('/profile/photo', { image });
+    await load(); renderSettings(); toast('Photo saved ✓');
+  } catch (e) { const m = $('#setPhotoMsg'); if (m) m.textContent = e.message || 'Couldn’t upload that photo. Try again.'; }
+}
+async function removePhoto(btn) {
+  if (!confirm('Remove your profile photo?')) return;
+  btn.disabled = true;
+  try { await api('/profile/photo', { remove: true }); await load(); renderSettings(); toast('Photo removed'); }
+  catch (e) { btn.disabled = false; toast(e.message || 'Couldn’t remove it. Try again.'); }
+}
+async function savePassword(form) {
+  const err = $('#shErr'), a = form.querySelector('#setPw1').value, b = form.querySelector('#setPw2').value, btn = form.querySelector('[type="submit"]');
+  if (a.length < 8) { err.textContent = 'Use at least 8 characters.'; return; }
+  if (a !== b) { err.textContent = 'Those two passwords don’t match.'; return; }
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try { await updateUser({ password: a }); setPage = 'main'; renderSettings(); toast('Password changed ✓'); }
+  catch (e) { err.textContent = e.message || 'Couldn’t change your password. Try again.'; btn.disabled = false; btn.textContent = 'Save password'; }
+}
+function goSetPage(page) {
+  setPage = page; renderSettings();
+  const sheet = $('#shBody').closest('.sheet'); if (sheet) sheet.scrollTop = 0;
+  $('#shBody').querySelector('.set-back, .set-profile')?.focus();
+}
+async function sendResetLink(btn) {
+  if (!accountEmail) { toast('Ask the studio to reset your password.'); return; }
+  btn.disabled = true;
+  try { await requestPasswordRecovery(accountEmail); toast('Reset link sent to ' + accountEmail + ' ✓'); }
+  catch (e) { toast('Couldn’t send the email. Check your connection and try again.'); }
+  btn.disabled = false;
+}
+// Settings › Fix a problem
+async function settingsFix(key, btn) {
+  if (key === 'sync') {
+    btn.disabled = true;
+    try { await load(); toast('Up to date ✓'); } catch (e) { toast(navigator.onLine ? 'Couldn’t reach the studio. Try again in a minute.' : 'You’re offline. Try again when you’re connected.'); }
+    if (openKey === 'settings') renderSettings();
+    return;
+  }
+  if (key === 'reload') {
+    btn.disabled = true;
+    try { if ('caches' in window) await Promise.all((await caches.keys()).map(k => caches.delete(k))); } catch (e) { /* nothing cached */ }
+    try { const regs = await navigator.serviceWorker?.getRegistrations(); await Promise.all((regs || []).map(r => r.update())); } catch (e) { /* no service worker */ }
+    location.reload();
+    return;
+  }
+  if (key === 'wipe') {
+    if (!confirm('Clear Summer Survivor from this phone? You’ll be logged out here. Your stars stay saved with the studio.')) return;
+    Object.keys(localStorage).filter(k => k.startsWith('ss-')).forEach(k => localStorage.removeItem(k));
+    try { sessionStorage.clear(); } catch (e) {}
+    signOut();
+    return;
+  }
+  if (key === 'copy') {
+    const info = [
+      'Summer Survivor ' + APP_VERSION,
+      'Account: ' + (accountEmail || '—'),
+      'Opened in: ' + (isInstalled() ? 'home-screen app' : 'web browser'),
+      'Connection: ' + (navigator.onLine ? 'online' : 'offline'),
+      'Stars last updated: ' + (lastSync ? new Date(lastSync).toLocaleString() : 'never'),
+      'Screen: ' + screen.width + '×' + screen.height + ' @' + (window.devicePixelRatio || 1) + 'x',
+      'Browser: ' + navigator.userAgent,
+    ].join('\n');
+    try { await navigator.clipboard.writeText(info); toast('Copied. Paste it in your message to the studio.'); }
+    catch (e) { prompt('Copy this and send it to the studio:', info); }
+  }
+}
+
 function renderSheet() {
   if (!openKey) return;
   const body = $('#shBody');
+  if (openKey === 'settings') { renderSettings(); return; }
   if (openKey === 'share') { renderShare(); return; }
   if (openKey.startsWith('b:')) {
     const b = S.badgeList.find(x => 'b:' + x.id === openKey), got = (S.mine.badges || []).includes(b.id);
@@ -472,15 +741,16 @@ async function register() {
 // Studio announcement from the staff page. Hiding it lasts until the studio changes the message.
 function renderAnnounce() {
   const text = S.announce || '', hidden = localStorage.getItem('ss-announce-off') === text;
-  $('#announce').classList.toggle('hidden', !text || hidden);
+  $('#announce').classList.toggle('hidden', !text || hidden || !settings.announce);
   $('#announceText').textContent = text;
 }
 function renderAll() { renderAnnounce(); renderMe(); renderRecap(); renderTonight(); renderBuddy(); renderBadges(); renderInstall(); renderStarMap(); renderCrew(); renderBoard(); renderReg(); renderSheet(); chat?.refreshMission(); }
 
 function openSheet(key) {
   if (key === 'share' && storyUrl) { URL.revokeObjectURL(storyUrl); storyUrl = null; storyFile = null; }   // always a fresh card
+  if (key === 'settings') setPage = 'main';
   openKey = key; $('#ov').classList.add('open'); $('#ov').setAttribute('aria-hidden', 'false'); renderSheet(); $('#shClose').focus(); }
-function closeSheet() { const k = openKey; openKey = null; $('#ov').classList.remove('open'); $('#ov').setAttribute('aria-hidden', 'true'); const b = k && document.querySelector(`[data-key="${k}"]`); if (b) b.focus(); }
+function closeSheet() { const k = openKey; openKey = null; $('#ov').classList.remove('open'); $('#ov').setAttribute('aria-hidden', 'true'); const b = k && (k === 'settings' ? $('#menuBtn') : document.querySelector(`[data-key="${k}"]`)); if (b) b.focus(); }
 
 function burst(n, small = false) {
   const b = $('#burst'); b.textContent = typeof n === 'number' ? '+' + n + ' ★' : n; b.classList.toggle('small', small); b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
@@ -519,7 +789,7 @@ async function act(kind) {
 // The animated logo opens the app once per visit (skipped straight after the sign-in screen, which already shows it)
 function intro(sawSignIn) {
   const el = $('#intro');
-  if (sawSignIn || sessionStorage.getItem('ss-intro') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (sawSignIn || !settings.intro || sessionStorage.getItem('ss-intro') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   sessionStorage.setItem('ss-intro', '1');
   el.classList.remove('hidden');
   let done = false;
@@ -545,10 +815,12 @@ function celebrate() {
 
 async function load() {
   S = await api('/me');
+  lastSync = Date.now();
   const first = (S.user.name || '').split(' ')[0];
   $('#wHello').textContent = first ? 'Welcome, ' + first : 'Welcome';
   $('#hello').textContent = first ? 'Hey ' + first + ', this is your summer' : 'Your summer';
   if (S.user.staff) $('#staffLink').classList.remove('hidden');
+  $('#menuShare').classList.toggle('hidden', !S.mine.registered);
   if (S.testMode) $('#test').classList.remove('hidden');
   renderAll();
   if (firstLoad) {
@@ -565,12 +837,21 @@ async function load() {
   const root = $('#app');
   const user = await ensureUser($('#auth'));
   if (!user) return;
+  accountEmail = user.email || '';
   const sawSignIn = !!$('#auth').innerHTML.trim();
   $('#auth').innerHTML = ''; root.classList.remove('hidden');
   intro(sawSignIn);
   $('#brandLogo').classList.remove('hidden');
-  $('#out').classList.remove('hidden');
+  $('#menuWrap').classList.remove('hidden');
   $('#out').addEventListener('click', signOut);
+  $('#menuBtn').addEventListener('click', () => toggleMenu());
+  $('#menu').addEventListener('click', ev => { const b = ev.target.closest('[data-menu]'); if (b) menuAct(b.dataset.menu); });
+  document.addEventListener('click', ev => { if (!ev.target.closest('#menuWrap')) toggleMenu(false); });
+  $('#menu').addEventListener('keydown', ev => {
+    const items = [...$('#menu').querySelectorAll('[role="menuitem"]:not(.hidden)')], i = items.indexOf(document.activeElement);
+    if (ev.key === 'Escape') { toggleMenu(false); $('#menuBtn').focus(); ev.stopPropagation(); }
+    else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); items[(i + (ev.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
+  });
   chat = createChat({
     getNames: () => (S ? S.board.filter(p => !p.me).map(p => p.name) : []),
     getMission: currentMission,
@@ -602,11 +883,42 @@ async function load() {
     const b = ev.target.closest('[data-mode]'); if (!b || b.dataset.mode === mapMode) return;
     mapMode = b.dataset.mode; localStorage.setItem('ss-map-mode', mapMode); renderStarMap();
   });
+  $('#shBody').addEventListener('change', ev => {
+    if (ev.target.id === 'setPhoto') { savePhoto(ev.target); return; }
+    const k = ev.target.dataset?.set; if (!k) return;
+    settings[k] = ev.target.checked; saveSettings();
+    if (k === 'effects' && settings.effects) { const [x, y] = mid(ev.target.getBoundingClientRect()); sparkle(x, y, 24); }
+    if (k === 'buzz' && settings.buzz) buzz();
+  });
   $('#shBody').addEventListener('click', ev => {
+    const sm = ev.target.closest('[data-set-map]');
+    if (sm) { mapMode = sm.dataset.setMap; localStorage.setItem('ss-map-mode', mapMode); renderStarMap(); renderSettings(); return; }
+    if (ev.target.closest('[data-set-tips]')) { localStorage.removeItem('ss-install-off'); localStorage.removeItem('ss-announce-off'); renderAnnounce(); renderInstall(); renderSettings(); toast('Tips are back'); return; }
+    if (ev.target.closest('[data-set-out]')) { signOut(); return; }
+    const sp = ev.target.closest('[data-set-page]'); if (sp) { goSetPage(sp.dataset.setPage); return; }
+    const st = ev.target.closest('[data-set-text]'); if (st) { settings.textSize = st.dataset.setText; saveSettings(); renderSettings(); $('#shBody').querySelector(`[data-set-text="${st.dataset.setText}"]`)?.focus(); return; }
+    const fx = ev.target.closest('[data-set-fix]'); if (fx) { settingsFix(fx.dataset.setFix, fx); return; }
+    const fg = ev.target.closest('[data-set-forgot]'); if (fg) { sendResetLink(fg); return; }
+    const pr = ev.target.closest('[data-set-photo-rm]'); if (pr) { removePhoto(pr); return; }
+    if (ev.target.closest('[data-set-reset]')) {
+      if (!confirm('Put every setting on this phone back to how it started?')) return;
+      settings = { ...SET_DEFAULTS }; saveSettings();
+      mapMode = 'sky'; localStorage.removeItem('ss-map-mode'); renderStarMap();
+      renderSettings(); toast('Settings reset ✓'); return;
+    }
+    if (ev.target.closest('[data-set-install]') && installPrompt) { installPrompt.prompt(); installPrompt.userChoice.catch(() => {}).finally(() => { installPrompt = null; renderInstall(); renderSettings(); }); return; }
+    const mn = ev.target.closest('[data-menu]'); if (mn) { closeSheet(); menuAct(mn.dataset.menu); return; }
     const bd = ev.target.closest('[data-bd]'); if (bd) { buddyAct(bd.dataset.bd, bd.dataset.id, bd); return; }
     const b = ev.target.closest('[data-act]'); if (!b) return;
     if (b.dataset.act === 'share') shareStory(); else if (b.dataset.act === 'reveal') reveal(b); else act(b.dataset.act);
   });
+  $('#shBody').addEventListener('submit', ev => {
+    if (ev.target.id === 'setNameForm') { ev.preventDefault(); saveName(ev.target); }
+    else if (ev.target.id === 'setPwForm') { ev.preventDefault(); savePassword(ev.target); }
+  });
+  // Keep Settings › Fix a problem's connection status live
+  const onNet = () => { if (openKey === 'settings' && (setPage === 'fix' || setPage === 'main')) renderSettings(); };
+  addEventListener('online', onNet); addEventListener('offline', onNet);
   $('#buddy').addEventListener('click', ev => {
     if (ev.target.closest('[data-buddy-sheet]')) { openSheet('buddy'); return; }
     const b = ev.target.closest('[data-bd]'); if (b) buddyAct(b.dataset.bd, b.dataset.id, b);
