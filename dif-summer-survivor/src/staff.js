@@ -102,7 +102,7 @@ function renderInfo() {
       <label class="lbl" for="announce">Announcement banner <span class="sub">(shown at the top of every member’s app · leave empty to hide)</span></label>
       <textarea id="announce" maxlength="200" placeholder="e.g. No class Wed 30 Dec. Happy New Year! 🎆">${esc(R.info.announce)}</textarea>
       <label class="check-row"><input type="checkbox" id="buddiesOn"${R.info.buddies || R.info.buddiesEnv ? ' checked' : ''}${R.info.buddiesEnv ? ' disabled' : ''}>
-        <span><b>Dance buddies</b><span class="sub">${R.info.buddiesEnv ? 'Switched on in Netlify (SURVIVOR_BUDDIES). Remove that setting to control it here.' : 'Members can pair up and earn the Dynamic Duo badge. Off = members never see it.'}</span></span></label></div>` +
+        <span><b>Dance buddies</b><span class="sub">${R.info.buddiesEnv ? 'Switched on in Netlify (SURVIVOR_BUDDIES). Remove that setting to control it here.' : 'Solo dancers can pair up as practice buddies and earn the Dynamic Duo badge. Off = members never see it.'}</span></span></label></div>` +
     R.season.map(w => `<div class="card" style="margin-bottom:12px"><h2 style="font-size:26px;line-height:30px">WEEK ${w.n} · ${w.range}</h2>
       <label class="lbl" for="sky-w${w.n}">Star map name <span class="sub">(the constellation’s name)</span></label><input type="text" id="sky-w${w.n}" data-sky="w${w.n}" value="${esc(sky['w' + w.n])}" maxlength="40" style="margin-bottom:12px">
       <div class="grid2">` +

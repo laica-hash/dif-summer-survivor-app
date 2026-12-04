@@ -48,7 +48,7 @@ Hosted on Netlify (Identity for logins, Blobs for data, one function at `/api/*`
 ## Key dates (in `shared/season.js` and `netlify/functions/api.mjs`)
 
 - Registration + price lock close: end of Sun 20 Dec 2026 (`REG_DEADLINE`)
-- Weeks unlock at midnight Sydney time each Monday; week 1 is always open
+- Weeks unlock one at a time at midnight Sydney time on their Monday (week 1 on Mon 21 Dec). Before that, members see every week locked with a countdown.
 - Star values, bonus days and missions: `shared/season.js`
 - 2027 memberships and prices: `PLANS` in `netlify/functions/api.mjs`
 

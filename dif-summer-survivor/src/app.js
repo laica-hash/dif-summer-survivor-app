@@ -222,11 +222,16 @@ function renderBuddy() {
       <div class="bd-text"><span class="eyebrow">Dance buddy</span><b>Waiting on ${esc(out.name)}</b>
         <span class="sub">They’ll see your request next time they open Survivor.</span>
         <div class="bd-btns"><button type="button" class="btn small" data-bd="cancel" data-id="${esc(out.id)}">Cancel request</button></div></div>`;
+  } else if (!S.solo) {
+    el.innerHTML = `<div class="duo"><span class="avatar" style="--h:${hue(S.user.name)}">${esc(initials(S.user.name))}</span><span class="avatar ask">+</span></div>
+      <div class="bd-text"><span class="eyebrow">Dance buddies · for solo dancers</span><b>Dancing solo this summer?</b>
+        <span class="sub">Pair up with another solo Survivor to practise together, light up your maps on the same nights, and unlock 👯 Dynamic Duo.</span>
+        <div class="bd-btns"><button type="button" class="btn primary small" data-bd="solo-on">🙋 I’m dancing solo</button></div></div>`;
   } else {
     el.innerHTML = `<div class="duo"><span class="avatar" style="--h:${hue(S.user.name)}">${esc(initials(S.user.name))}</span><span class="avatar ask">+</span></div>
-      <div class="bd-text"><span class="eyebrow">Dance buddy</span><b>Pair up with a Survivor</b>
-        <span class="sub">Dance the same nights, light up your maps together, and unlock 👯 Dynamic Duo.</span>
-        <div class="bd-btns"><button type="button" class="btn primary small" data-buddy-sheet>Choose my buddy</button></div></div>`;
+      <div class="bd-text"><span class="eyebrow">Dance buddy</span><b>Find your practice buddy</b>
+        <span class="sub">Pick another solo dancer to practise with. Dance the same nights and unlock 👯 Dynamic Duo.</span>
+        <div class="bd-btns"><button type="button" class="btn primary small" data-buddy-sheet>Choose my buddy</button><button type="button" class="link" data-bd="solo-off">I’m not dancing solo</button></div></div>`;
   }
 }
 function renderBuddySheet() {
@@ -239,10 +244,10 @@ function renderBuddySheet() {
     return;
   }
   $('#shTitle').textContent = 'CHOOSE YOUR BUDDY';
-  const free = S.board.filter(p => !p.me && !p.hasBuddy);
-  body.innerHTML = free.length ? `<p class="sub" style="margin:0">Pick someone you dance with. They’ll get a request to accept.</p>
+  const free = S.board.filter(p => !p.me && !p.hasBuddy && p.solo);
+  body.innerHTML = free.length ? `<p class="sub" style="margin:0">These Survivors are dancing solo too. Pick one and they’ll get a request to accept.</p>
     <div class="pick-list">${free.map(p => `<button type="button" class="pick" data-bd="ask" data-id="${esc(p.id)}">${face(p.name, p.photo)}<span>${esc(p.name)}</span><small>${p.stars}★</small></button>`).join('')}</div><p class="err" id="shErr" role="alert"></p>`
-    : '<p class="sub" style="margin:0">Everyone’s paired up right now. Check back soon!</p>';
+    : '<p class="sub" style="margin:0">No other solo dancers are free right now. Check back soon, more join every week!</p>';
 }
 async function buddyAct(action, id, btn) {
   if (busy) return; busy = true;
@@ -253,6 +258,7 @@ async function buddyAct(action, id, btn) {
     busy = false; await load();
     if (action === 'accept' && at) { sparkle(at[0], at[1], 50); burst('👯 BUDDIES', true); buzz([20, 60, 20]); }
     else if (action === 'ask') toast('Request sent 👯');
+    else if (action === 'solo-on') toast('You’re in! Now choose your practice buddy 🙋');
   } catch (e) { const el = $('#shErr'); if (el) el.textContent = e.message; else alert(e.message); }
   busy = false;
 }

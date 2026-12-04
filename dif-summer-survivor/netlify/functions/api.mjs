@@ -15,7 +15,8 @@ const REG_DEADLINE = '2026-12-20';   // registration + 2027 price lock close at 
 const regOpen = (today) => testMode() || today <= REG_DEADLINE;
 const DEFAULT_CLASS = { name: 'Summer Survivor class', time: '7:30–8:30pm', instructor: 'Nicola', about: '' };
 const DAY_DEFAULTS = { d7: { name: 'New Year mini-social', about: 'First dance of the new year. Open floor, music up, everyone welcome. Counts double.' } };
-const weekOpen = (w, today) => testMode() || w.n === 1 || today >= w.monday;
+// Each week (including week 1) unlocks at midnight Sydney time on its Monday
+const weekOpen = (w, today) => testMode() || today >= w.monday;
 const store = () => getStore({ name: 'summer-survivor', consistency: 'strong' });
 const json = (data, status = 200) => Response.json(data, { status, headers: { 'cache-control': 'no-store' } });
 const isStaff = (u) => Array.isArray(u?.roles) && u.roles.includes(STAFF_ROLE);
@@ -291,7 +292,7 @@ export default async (req) => {
       const board = rank(people.filter(p => p.rec.registeredAt).map(p => ({ id: p.id, name: p.name, ...score(p.rec) })))
         .map(p => ({ id: p.id, rank: p.rank, name: p.name, stars: p.stars, classes: p.classes, survivor: p.stars >= SURVIVOR_TARGET, me: p.id === user.id,
           photo: photoUrl(p.id, recs.get(p.id)?.photo), dance: recs.get(p.id)?.dance || null,
-          badges: earnedBadges(recs.get(p.id), extraFor(p.id)).length, streak: currentStreak(recs.get(p.id), today), hasBuddy: !!recs.get(p.id)?.buddy }));
+          badges: earnedBadges(recs.get(p.id), extraFor(p.id)).length, streak: currentStreak(recs.get(p.id), today), hasBuddy: !!recs.get(p.id)?.buddy, solo: !!recs.get(p.id)?.solo }));
       const myBuddy = buddiesOn(info) && mine.buddy && recs.get(mine.buddy) ? mine.buddy : null;
       const doneWeeks = WEEKS.filter(w => w.days[2].date < today);
       const recapWeek = doneWeeks.at(-1) || (testMode() ? WEEKS[0] : null);
@@ -307,7 +308,8 @@ export default async (req) => {
         buddies: buddiesOn(info),
         announce: info.announce || '',
         buddyOut: buddiesOn(info) && mine.buddyOut && !myBuddy && recs.has(mine.buddyOut) && !recs.get(mine.buddyOut).buddy ? { id: mine.buddyOut, name: names.get(mine.buddyOut) || 'them' } : null,
-        buddyIn: myBuddy || !buddiesOn(info) ? [] : Object.entries(mine.buddyIn || {}).filter(([id]) => recs.has(id) && !recs.get(id).buddy).map(([id, name]) => ({ id, name: names.get(id) || name })),
+        solo: !!mine.solo,
+        buddyIn: myBuddy || !buddiesOn(info) || !mine.solo ? [] : Object.entries(mine.buddyIn || {}).filter(([id]) => recs.has(id) && !recs.get(id).buddy).map(([id, name]) => ({ id, name: names.get(id) || name })),
         sizes: SIZES, plans: PLANS, memberPlans: MEMBER_PLANS, regOpen: regOpen(today), regDeadline: REG_DEADLINE,
         board, badgeList: badgeList(info), tonight,
         crew: { stars: board.reduce((n, p) => n + p.stars, 0), classes: board.reduce((n, p) => n + p.classes, 0), members: board.length },
@@ -325,8 +327,18 @@ export default async (req) => {
       const me = (await readMember(user.id)).data;
       if (!me.registeredAt) return json({ error: 'Confirm your registration first.' }, 403);
       const other = typeof id === 'string' && id && id !== user.id ? (await readMember(id)).data : null;
+      // Buddies are for solo dancers: members say they're dancing solo, and only solo dancers can pair up
+      if (action === 'solo-on') { await updateMember(user.id, rec => { rec.solo = true; }); return json({ ok: true }); }
+      if (action === 'solo-off') {
+        if (me.buddy) return json({ error: 'End your buddy pairing first.' }, 400);
+        const out = me.buddyOut;
+        await updateMember(user.id, rec => { delete rec.solo; delete rec.buddyOut; });
+        if (out) await updateMember(out, rec => { if (rec.buddyIn) { rec.buddyIn = { ...rec.buddyIn }; delete rec.buddyIn[user.id]; } });
+        return json({ ok: true });
+      }
+      if ((action === 'ask' || action === 'accept') && !me.solo) return json({ error: 'Dance buddies are for solo dancers. Tap “I’m dancing solo” first.' }, 400);
       if (action === 'ask') {
-        if (!other?.registeredAt) return json({ error: 'That Survivor isn’t available.' }, 400);
+        if (!other?.registeredAt || !other.solo) return json({ error: 'That Survivor isn’t available.' }, 400);
         if (me.buddy) return json({ error: 'You already have a dance buddy.' }, 400);
         if (other.buddy) return json({ error: (other.name || 'They') + ' already has a dance buddy.' }, 400);
         // They already asked you? Then it's a match.
