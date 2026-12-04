@@ -311,7 +311,7 @@ export default async (req) => {
         solo: !!mine.solo,
         buddyIn: myBuddy || !buddiesOn(info) || !mine.solo ? [] : Object.entries(mine.buddyIn || {}).filter(([id]) => recs.has(id) && !recs.get(id).buddy).map(([id, name]) => ({ id, name: names.get(id) || name })),
         sizes: SIZES, plans: PLANS, memberPlans: MEMBER_PLANS, regOpen: regOpen(today), regDeadline: REG_DEADLINE,
-        board, badgeList: badgeList(info), tonight,
+        board, badgeList: mine.solo || mine.badges?.duo ? badgeList(info) : BADGES.filter(b => b.id !== 'duo'), tonight,
         crew: { stars: board.reduce((n, p) => n + p.stars, 0), classes: board.reduce((n, p) => n + p.classes, 0), members: board.length },
         recaps: mine.registeredAt ? {
           week: recapWeek && today <= LAST_DAY ? { n: recapWeek.n, sky: skyName(info, recapWeek), ...recapFor(user.id, people, [recapWeek]) } : null,
@@ -327,16 +327,8 @@ export default async (req) => {
       const me = (await readMember(user.id)).data;
       if (!me.registeredAt) return json({ error: 'Confirm your registration first.' }, 403);
       const other = typeof id === 'string' && id && id !== user.id ? (await readMember(id)).data : null;
-      // Buddies are for solo dancers: members say they're dancing solo, and only solo dancers can pair up
-      if (action === 'solo-on') { await updateMember(user.id, rec => { rec.solo = true; }); return json({ ok: true }); }
-      if (action === 'solo-off') {
-        if (me.buddy) return json({ error: 'End your buddy pairing first.' }, 400);
-        const out = me.buddyOut;
-        await updateMember(user.id, rec => { delete rec.solo; delete rec.buddyOut; });
-        if (out) await updateMember(out, rec => { if (rec.buddyIn) { rec.buddyIn = { ...rec.buddyIn }; delete rec.buddyIn[user.id]; } });
-        return json({ ok: true });
-      }
-      if ((action === 'ask' || action === 'accept') && !me.solo) return json({ error: 'Dance buddies are for solo dancers. Tap “I’m dancing solo” first.' }, 400);
+      // Buddies are for solo dancers, and staff decide who is solo (staff page, Members list)
+      if ((action === 'ask' || action === 'accept') && !me.solo) return json({ error: 'Dance buddies are for solo dancers. Ask the studio if you’re dancing solo this summer.' }, 400);
       if (action === 'ask') {
         if (!other?.registeredAt || !other.solo) return json({ error: 'That Survivor isn’t available.' }, 400);
         if (me.buddy) return json({ error: 'You already have a dance buddy.' }, 400);
@@ -489,7 +481,7 @@ export default async (req) => {
         const [info, people, tonight] = await Promise.all([getInfo(), roster({ withInvites: true }), tonightFor(null, today)]);
         const filled = { classes: Object.fromEntries(Object.keys(DAY).map(k => [k, withDefault(info.classes?.[k], k)])), missions: info.missions || {},
           sky: Object.fromEntries(WEEKS.map(w => ['w' + w.n, skyName(info, w)])), buddies: info.buddies === true, buddiesEnv: buddiesEnv(), announce: info.announce || '' };
-        return json({ today, tonight, season: seasonFor(info, today, true), info: filled, plans: PLANS, members: people.map(p => ({ id: p.id, name: p.name, email: p.email, size: p.rec.size || null, plan: p.rec.plan || null, registered: !!p.rec.registeredAt, resign2027: p.rec.resign2027 || null, days: p.rec.days || {}, missions: p.rec.missions || {}, ...score(p.rec) })) });
+        return json({ today, tonight, season: seasonFor(info, today, true), info: filled, plans: PLANS, members: people.map(p => ({ id: p.id, name: p.name, email: p.email, size: p.rec.size || null, plan: p.rec.plan || null, registered: !!p.rec.registeredAt, resign2027: p.rec.resign2027 || null, solo: !!p.rec.solo, buddy: p.rec.buddy ? (people.find(x => x.id === p.rec.buddy)?.name || 'Yes') : null, days: p.rec.days || {}, missions: p.rec.missions || {}, ...score(p.rec) })) });
       }
       if (req.method === 'POST' && path === '/admin/set') {
         const { userId, key, value } = await req.json();
@@ -524,6 +516,19 @@ export default async (req) => {
         if (plan !== undefined && plan !== null && !PLAN_IDS.includes(plan)) return json({ error: 'Bad plan' }, 400);
         const r = await updateMember(userId, rec => { if (size !== undefined) rec.size = size; if (plan !== undefined) rec.plan = plan; });
         return json({ ok: true, size: r.data.size, plan: r.data.plan });
+      }
+      // Staff mark who is dancing solo; only solo dancers see dance buddies
+      if (req.method === 'POST' && path === '/admin/solo') {
+        const { userId, solo } = await req.json();
+        if (typeof userId !== 'string' || !userId) return json({ error: 'Missing member' }, 400);
+        if (solo === true) { await updateMember(userId, rec => { rec.solo = true; }); return json({ ok: true, solo: true }); }
+        // Unticking: tidy away any pairing or requests so nobody is left waiting on them
+        const me = (await readMember(userId)).data;
+        await updateMember(userId, rec => { delete rec.solo; delete rec.buddy; delete rec.buddyOut; rec.buddyIn = {}; });
+        if (me.buddy) await updateMember(me.buddy, rec => { if (rec.buddy === userId) delete rec.buddy; });
+        if (me.buddyOut) await updateMember(me.buddyOut, rec => { if (rec.buddyIn?.[userId]) { rec.buddyIn = { ...rec.buddyIn }; delete rec.buddyIn[userId]; } });
+        for (const asker of Object.keys(me.buddyIn || {})) await updateMember(asker, rec => { if (rec.buddyOut === userId) delete rec.buddyOut; });
+        return json({ ok: true, solo: false });
       }
       if (req.method === 'POST' && path === '/admin/info') {
         const body = await req.json();

@@ -52,7 +52,7 @@ function renderBoard() {
     `<h2 style="font-size:26px;line-height:30px;margin-top:18px">REGISTRATIONS</h2><div class="sizes">` +
     (R.plans || []).map(p => `<span class="tag" style="font-size:13px;padding:6px 12px">${esc(p.label)} · ${planCount[p.id] || 0}</span>`).join('') +
     `</div><p class="sub" style="margin:10px 0 0">${unreg} invited but not registered yet · <b style="color:var(--accent)">${resigned} signed up for 2027</b> with price locked to 1 March.</p>`;
-  $('#board').innerHTML = rows.length ? rows.map((p, i) => `<div class="row"><span class="rank">${i + 1}</span><div class="who"><div class="line"><span class="name">${esc(p.name)}</span>${p.stars >= 20 ? '<span class="badge">Survivor</span>' : ''}${p.registered ? '' : '<span class="tag">Not registered</span>'}${p.resign2027 ? '<span class="tag">2027 ✓</span>' : ''}</div><span class="sub">${p.classes} classes${p.pending ? ' · ' + p.pending + ' stars pending' : ''} · ${esc(p.email)}</span></div><label class="sub" style="display:flex;align-items:center;gap:6px">Singlet <select data-size-for="${p.id}" aria-label="Singlet size for ${esc(p.name)}" style="min-height:40px;font:14px var(--sans);background:var(--s3);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:0 8px"><option value="">—</option>${order.map(z => `<option${p.size === z ? ' selected' : ''}>${z}</option>`).join('')}</select></label><label class="sub" style="display:flex;align-items:center;gap:6px">Plan <select data-plan-for="${p.id}" aria-label="Plan for ${esc(p.name)}" style="min-height:40px;font:14px var(--sans);background:var(--s3);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:0 8px"><option value="">—</option>${(R.plans || []).map(pl => `<option value="${pl.id}"${p.plan === pl.id ? ' selected' : ''}>${esc(pl.label)}</option>`).join('')}</select></label><span class="pts">${p.stars}${STAR}</span></div>`).join('')
+  $('#board').innerHTML = rows.length ? rows.map((p, i) => `<div class="row"><span class="rank">${i + 1}</span><div class="who"><div class="line"><span class="name">${esc(p.name)}</span>${p.stars >= 20 ? '<span class="badge">Survivor</span>' : ''}${p.registered ? '' : '<span class="tag">Not registered</span>'}${p.resign2027 ? '<span class="tag">2027 ✓</span>' : ''}</div><span class="sub">${p.classes} classes${p.pending ? ' · ' + p.pending + ' stars pending' : ''} · ${esc(p.email)}</span></div><label class="sub" style="display:flex;align-items:center;gap:6px">Singlet <select data-size-for="${p.id}" aria-label="Singlet size for ${esc(p.name)}" style="min-height:40px;font:14px var(--sans);background:var(--s3);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:0 8px"><option value="">—</option>${order.map(z => `<option${p.size === z ? ' selected' : ''}>${z}</option>`).join('')}</select></label><label class="sub" style="display:flex;align-items:center;gap:6px">Plan <select data-plan-for="${p.id}" aria-label="Plan for ${esc(p.name)}" style="min-height:40px;font:14px var(--sans);background:var(--s3);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:0 8px"><option value="">—</option>${(R.plans || []).map(pl => `<option value="${pl.id}"${p.plan === pl.id ? ' selected' : ''}>${esc(pl.label)}</option>`).join('')}</select></label><label class="sub" style="display:flex;align-items:center;gap:6px;cursor:pointer" title="Solo dancers can pair up as dance buddies"><input type="checkbox" data-solo-for="${p.id}"${p.solo ? ' checked' : ''} aria-label="${esc(p.name)} is dancing solo" style="width:20px;height:20px;accent-color:var(--accent)">Solo${p.buddy ? ` · 👯 ${esc(p.buddy)}` : ''}</label><span class="pts">${p.stars}${STAR}</span></div>`).join('')
     : '<p class="sub">No members yet. Invite them from Netlify Identity.</p>';
 }
 
@@ -102,7 +102,7 @@ function renderInfo() {
       <label class="lbl" for="announce">Announcement banner <span class="sub">(shown at the top of every member’s app · leave empty to hide)</span></label>
       <textarea id="announce" maxlength="200" placeholder="e.g. No class Wed 30 Dec. Happy New Year! 🎆">${esc(R.info.announce)}</textarea>
       <label class="check-row"><input type="checkbox" id="buddiesOn"${R.info.buddies || R.info.buddiesEnv ? ' checked' : ''}${R.info.buddiesEnv ? ' disabled' : ''}>
-        <span><b>Dance buddies</b><span class="sub">${R.info.buddiesEnv ? 'Switched on in Netlify (SURVIVOR_BUDDIES). Remove that setting to control it here.' : 'Solo dancers can pair up as practice buddies and earn the Dynamic Duo badge. Off = members never see it.'}</span></span></label></div>` +
+        <span><b>Dance buddies</b><span class="sub">${R.info.buddiesEnv ? 'Switched on in Netlify (SURVIVOR_BUDDIES). Remove that setting to control it here.' : 'Solo dancers can pair up as practice buddies and earn the Dynamic Duo badge. Tick “Solo” next to each solo dancer in the Members list. Only they see it; off = nobody does.'}</span></span></label></div>` +
     R.season.map(w => `<div class="card" style="margin-bottom:12px"><h2 style="font-size:26px;line-height:30px">WEEK ${w.n} · ${w.range}</h2>
       <label class="lbl" for="sky-w${w.n}">Star map name <span class="sub">(the constellation’s name)</span></label><input type="text" id="sky-w${w.n}" data-sky="w${w.n}" value="${esc(sky['w' + w.n])}" maxlength="40" style="margin-bottom:12px">
       <div class="grid2">` +
@@ -164,7 +164,16 @@ async function load() { R = await api('/admin/roster'); R.members.forEach(recalc
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && openKey) closeSheet(); });
   $('#saveInfo').addEventListener('click', saveInfo);
   $('#board').addEventListener('change', async ev => {
-    const s = ev.target; const id = s.dataset?.sizeFor || s.dataset?.planFor; if (!id) return;
+    const s = ev.target;
+    if (s.dataset?.soloFor) {
+      const m = R.members.find(x => x.id === s.dataset.soloFor); if (!m) return;
+      if (!s.checked && m.buddy && !confirm(`${m.name} is paired with ${m.buddy}. Unticking solo ends that pairing. Continue?`)) { s.checked = true; return; }
+      s.disabled = true;
+      try { const r = await api('/admin/solo', { userId: m.id, solo: s.checked }); m.solo = r.solo; if (!r.solo) { const was = m.buddy; m.buddy = null; const other = R.members.find(x => x.name === was && x.buddy === m.name); if (other) other.buddy = null; } }
+      catch (e) { $('#pendAll').textContent = e.message; }
+      renderBoard(); return;
+    }
+    const id = s.dataset?.sizeFor || s.dataset?.planFor; if (!id) return;
     const m = R.members.find(x => x.id === id); if (!m) return;
     s.disabled = true;
     const body = s.dataset.sizeFor ? { userId: id, size: s.value || null } : { userId: id, plan: s.value || null };
