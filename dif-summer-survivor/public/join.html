@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Join Summer Survivor · Dance It Forward</title>
+<meta name="description" content="Six weeks. 20 stars. One very exclusive singlet. Register for Summer Survivor at Dance It Forward Studios.">
+<meta property="og:title" content="Join Summer Survivor · Dance It Forward">
+<meta property="og:description" content="Six weeks. 20 stars. One very exclusive singlet.">
+<meta property="og:image" content="https://summersurvivor.netlify.app/img/dif-logo-large.png">
+<meta name="theme-color" content="#0A070F">
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/png" href="/img/icon-192.png">
+<link rel="apple-touch-icon" href="/img/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Give+You+Glory&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap">
+<link rel="stylesheet" href="/styles.css">
+<style>
+  .join{max-width:520px;margin:0 auto;padding:28px 18px 60px;position:relative;z-index:2}
+  .join-logo{display:block;width:170px;height:auto;margin:0 auto 6px;filter:drop-shadow(0 0 22px rgba(255,189,89,.35))}
+  .join-title{text-align:center;margin:4px 0 6px;display:flex;justify-content:center;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .join-title .big{font-family:var(--display);font-size:54px;line-height:1;color:var(--ink);letter-spacing:.5px}
+  .join-title .script{font-family:var(--script);font-size:44px;line-height:1.1;color:var(--gold);text-shadow:0 0 24px var(--glow)}
+  .join-lead{text-align:center;color:var(--ink2);margin:0 0 18px;font-size:16px;line-height:24px}
+  .join-facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 18px}
+  .join-facts div{background:var(--s2,rgba(255,255,255,.04));border:1px solid var(--border);border-radius:14px;padding:12px 6px;text-align:center}
+  .join-facts b{display:block;font-family:var(--display);font-size:26px;line-height:30px;color:var(--gold)}
+  .join-facts span{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+  .join form{display:flex;flex-direction:column;gap:6px}
+  .join .lbl{margin-top:10px}
+  .join .opt{font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted)}
+  .choice{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+  .choice label{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;border:1px solid var(--border);cursor:pointer;font-weight:700;color:var(--ink2);text-align:center;padding:0 8px}
+  .choice input{position:absolute;opacity:0;pointer-events:none}
+  .choice input:checked + span{color:var(--on-gold)}
+  .choice label:has(input:checked){background:var(--gold);border-color:var(--gold);color:var(--on-gold)}
+  .choice label:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:2px}
+  .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+  .join .btn.primary{width:100%;margin-top:14px;min-height:54px;font-size:17px}
+  .join-small{text-align:center;color:var(--muted);font-size:13px;line-height:20px;margin:14px 0 0}
+  .join-small a{color:var(--gold)}
+  .jdone{text-align:center}
+  .jdone .big-ico{font-size:54px;line-height:1;margin:6px 0 10px}
+  .jdone h2{margin:0 0 10px}
+  .jdone p{color:var(--ink2);line-height:24px;margin:0 0 12px}
+  .jdone .inv{display:inline-block;background:rgba(255,189,89,.12);border:1px solid rgba(255,189,89,.4);border-radius:10px;padding:8px 12px;color:var(--ink);font-weight:600;font-size:14px}
+</style>
+</head>
+<body class="member">
+<div class="ambience" aria-hidden="true"><div class="amb amb--1"></div><div class="amb amb--2"></div><div class="amb amb--3"></div></div>
+<div class="grain" aria-hidden="true"></div>
+<main class="join">
+  <img class="join-logo" src="/img/dif-logo.png" alt="Dance it Forward Studios" width="340" height="212">
+  <div class="join-title"><span class="big">SUMMER</span><span class="script">Survivor</span></div>
+  <p class="join-lead">Six weeks of summer dancing, <b>Mon 21 Dec to Wed 27 Jan</b>. Every class earns a star. Reach 20 and the Survivor singlet is yours.</p>
+  <div class="join-facts" aria-label="Summer Survivor in numbers">
+    <div><b>6</b><span>weeks</span></div><div><b>20</b><span>stars to survive</span></div><div><b>1</b><span>exclusive singlet</span></div>
+  </div>
+
+  <div class="card" id="formCard">
+    <span class="eyebrow" style="color:var(--accent)">Register</span>
+    <h2 style="margin:4px 0 2px">COUNT ME IN</h2>
+    <p class="sub" style="margin:0 0 4px">Pop your details in and we’ll email you your personal Summer Survivor login. <b style="color:var(--ink)">Registration closes Sun 20 December.</b></p>
+    <form id="f" novalidate>
+      <label class="lbl" for="nm">Your name</label>
+      <input type="text" id="nm" name="name" required maxlength="80" autocomplete="name" placeholder="First and last name">
+      <label class="lbl" for="em">Email</label>
+      <input type="email" id="em" name="email" required maxlength="120" autocomplete="email" inputmode="email" placeholder="you@example.com">
+      <label class="lbl" for="ph">Mobile <span class="opt">(optional)</span></label>
+      <input type="tel" id="ph" name="phone" maxlength="30" autocomplete="tel" inputmode="tel" placeholder="04xx xxx xxx">
+      <span class="lbl" id="mbl">Are you a current DIF member?</span>
+      <div class="choice" role="radiogroup" aria-labelledby="mbl">
+        <label><input type="radio" name="member" value="yes"><span>Yes, I am</span></label>
+        <label><input type="radio" name="member" value="no"><span>Not yet</span></label>
+      </div>
+      <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
+      <p class="sub" style="margin:10px 0 0;font-size:13px">Couples: register each person separately with their own email, so you both earn your stars.</p>
+      <p class="err" id="e" role="alert"></p>
+      <button class="btn primary" type="submit" id="go">Count me in 💃</button>
+    </form>
+  </div>
+
+  <div class="card jdone hidden" id="doneCard" role="status" tabindex="-1">
+    <div class="big-ico" aria-hidden="true">🌟</div>
+    <h2>YOU’RE ON THE LIST!</h2>
+    <p>Thanks <b id="doneName"></b>! We’ll send your Summer Survivor login to <b id="doneEmail"></b> soon.</p>
+    <p class="inv">Look for an email titled<br>“You’ve been invited to join summersurvivor.netlify.app”</p>
+    <p class="sub" style="margin-top:14px">Can’t see it within a day? Check your spam or promotions folder, or email <a href="mailto:hello@danceitforwardstudios.com" style="color:var(--gold)">hello@danceitforwardstudios.com</a>.</p>
+  </div>
+
+  <p class="join-small">Already have your login? <a href="/">Sign in here</a></p>
+</main>
+<script>
+(function () {
+  var f = document.getElementById('f'), err = document.getElementById('e'), go = document.getElementById('go');
+  f.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    err.textContent = '';
+    var $ = function (id) { return document.getElementById(id); };
+    var name = $('nm').value.trim(), email = $('em').value.trim();
+    var m = f.querySelector('input[name="member"]:checked');
+    if (name.length < 2) { err.textContent = 'Please add your name.'; $('nm').focus(); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err.textContent = 'Please check your email address.'; $('em').focus(); return; }
+    go.disabled = true; go.textContent = 'Sending…';
+    fetch('/api/join', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: name, email: email, phone: $('ph').value.trim(), member: m ? m.value : '', website: $('website').value })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'Something went wrong. Please try again.'); return d; });
+    }).then(function () {
+      document.getElementById('doneName').textContent = name.split(' ')[0];
+      document.getElementById('doneEmail').textContent = email;
+      document.getElementById('formCard').classList.add('hidden');
+      var d = document.getElementById('doneCard'); d.classList.remove('hidden'); d.focus();
+    }).catch(function (e) {
+      err.textContent = e.message || 'Something went wrong. Please try again.';
+      go.disabled = false; go.textContent = 'Count me in 💃';
+    });
+  });
+})();
+</script>
+</body>
+</html>

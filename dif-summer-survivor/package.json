@@ -1,0 +1,14 @@
+{
+  "name": "dif-summer-survivor",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild ./src/app.js --bundle --minify --format=iife --target=es2020 --outfile=public/app.bundle.js && esbuild ./src/staff.js --bundle --minify --format=iife --target=es2020 --outfile=public/staff.bundle.js"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.9",
+    "@netlify/functions": "^6.1.1",
+    "@netlify/identity": "^2.0.1",
+    "esbuild": "^0.28.2"
+  }
+}
