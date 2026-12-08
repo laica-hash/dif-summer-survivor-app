@@ -479,7 +479,8 @@ export default async (req) => {
         user: { id: user.id, name: displayName(user), staff, photo: photoUrl(user.id, mine.photo), dance: mine.dance || null },
         dances: DANCES,
         today, testMode: testMode(), target: SURVIVOR_TARGET,
-        season: seasonFor(info, today, false),   // member view shows exactly what members see (staff see everything on the staff page)
+        // Member view shows exactly what members see; staff can flip the "peek" switch to preview upcoming weeks
+        season: seasonFor(info, today, staff && url.searchParams.get('peek') === '1'),
         mine: { days: mine.days || {}, missions: mine.missions || {}, size: mine.size || null, plan: mine.plan || null, registered: !!mine.registeredAt, resign2027: mine.resign2027 || null, ...score(mine),
           badges: earnedBadges(mine, extraFor(user.id)), streak: { current: currentStreak(mine, today), best: bestStreak(mine) } },
         buddy: myBuddy ? { id: myBuddy, name: names.get(myBuddy), nights: buddyNights(mine, recs.get(myBuddy)) } : null,

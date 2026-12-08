@@ -762,7 +762,13 @@ function renderMemb() {
   $('#membText').textContent = 'Set up your ' + (plan ? (plan.name || plan.label) : 'Summer Survivor') + ' membership';
   $('#membBtn').href = link;
 }
-function renderAll() { renderAnnounce(); renderMemb(); renderPrize(); renderMe(); renderRecap(); renderTonight(); renderBuddy(); renderBadges(); renderInstall(); renderStarMap(); renderCrew(); renderBoard(); renderReg(); renderSheet(); chat?.refreshMission(); }
+// Staff-only switch in member view: peek at weeks that haven't unlocked yet
+function renderPeek() {
+  const on = !!S.user?.staff;
+  $('#peekWrap').classList.toggle('hidden', !on);
+  if (on) $('#peek').checked = localStorage.getItem('ss-staff-peek') === '1';
+}
+function renderAll() { renderPeek(); renderAnnounce(); renderMemb(); renderPrize(); renderMe(); renderRecap(); renderTonight(); renderBuddy(); renderBadges(); renderInstall(); renderStarMap(); renderCrew(); renderBoard(); renderReg(); renderSheet(); chat?.refreshMission(); }
 
 function openSheet(key) {
   if (key === 'share' && storyUrl) { URL.revokeObjectURL(storyUrl); storyUrl = null; storyFile = null; }   // always a fresh card
@@ -832,7 +838,8 @@ function celebrate() {
 }
 
 async function load() {
-  S = await api('/me');
+  const peek = localStorage.getItem('ss-staff-peek') === '1';
+  S = await api('/me' + (peek ? '?peek=1' : ''));
   lastSync = Date.now();
   const first = (S.user.name || '').split(' ')[0];
   $('#wHello').textContent = first ? 'Welcome, ' + first : 'Welcome';
@@ -955,3 +962,8 @@ async function load() {
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && openKey) closeSheet(); });
   try { await load(); } catch (e) { $('#loadErr').textContent = e.status === 401 ? 'Your session ended. Please log in again.' : 'Couldn’t load your summer. Refresh to try again.'; }
 })();
+document.addEventListener('change', async ev => {
+  if (ev.target?.id !== 'peek') return;
+  localStorage.setItem('ss-staff-peek', ev.target.checked ? '1' : '0');
+  try { await load(); } catch (e) { alert(e.message); }
+});

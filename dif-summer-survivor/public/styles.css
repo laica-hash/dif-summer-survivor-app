@@ -853,3 +853,7 @@ nav.tabs button .tab-badge.hidden{display:none}
 .memb-card p{margin:0;font-weight:700;font-size:17px;line-height:23px;color:var(--ink)}
 .memb-card .sub{font-size:13px}
 .memb-card .btn{margin-top:6px;text-decoration:none}
+/* Staff-only "peek at upcoming weeks" switch in member view */
+.peek{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px;padding:8px 12px;border-radius:12px;border:1px dashed rgba(255,189,89,.55);background:rgba(255,189,89,.08);font-weight:700;font-size:14px;cursor:pointer}
+.peek input{width:18px;height:18px;accent-color:var(--gold)}
+.peek .sub{font-weight:500;font-size:12px}
