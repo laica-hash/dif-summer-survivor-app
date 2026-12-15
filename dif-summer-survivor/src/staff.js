@@ -154,7 +154,7 @@ let showDeclined = false;
 const STAGES = [['signed', 'Signed up'], ['invited', 'Invite sent'], ['loggedin', 'Logged in'], ['registered', 'Registered'], ['danced', 'Dancing']];
 const STAGE_HINT = {
   signed: 'Waiting for you to approve',
-  invited: 'Hasn’t set up their login yet. Remind them to check spam for the Netlify invite, or tap Resend invite',
+  invited: 'Hasn’t set up their login yet. Easiest fix: ask them to go to summersurvivor.netlify.app/join, use this same email and choose a password. (Or tap Resend invite for a Netlify email.)',
   loggedin: 'Logged in but hasn’t confirmed registration (plan + singlet) yet',
   registered: 'All set. No classes yet',
   danced: 'Coming to class 💃',
@@ -176,12 +176,12 @@ function renderJoins() {
   };
   $('#joins').innerHTML = `<div class="jhead"><h2 style="font-size:26px;line-height:30px;margin:0">SIGN-UPS</h2>
       <button class="btn small" id="joinCsv" type="button"${all.length ? '' : ' disabled'}>⬇ Download spreadsheet</button></div>
-    <p class="sub" style="margin:6px 0 10px">Everyone who registered at <b>summersurvivor.netlify.app/join</b>. <b>Approve</b> sends their login invite straight away. Then you can follow their progress here.</p>
+    <p class="sub" style="margin:6px 0 10px">Everyone who registered at <b>summersurvivor.netlify.app/join</b>. They choose a password there and go straight in, so there’s nothing to approve. Follow their progress here, and tap <b>Remove</b> for anyone who shouldn’t be in.</p>
     <div class="funnel"><span class="tag"><b>${all.length - declined.length}</b> total</span>${STAGES.map(s => `<span class="tag"><b>${count(s[0])}</b> ${s[0] === 'signed' ? 'to approve' : s[1]}</span>`).join('')}</div>
     <p class="err" id="joinErr" role="alert"></p>
-    <h3 class="jsub">Waiting for approval ${pend.length ? `<span class="tab-badge" style="position:static;display:inline-block">${pend.length}</span>` : ''}</h3>
-    ${pend.length ? pend.map(j => `<div class="jrow">${who(j)}<div class="jbtns"><button class="btn primary small" data-join="approve" data-email="${esc(j.email)}">Approve</button><button class="btn small" data-join="decline" data-email="${esc(j.email)}">Decline</button><button class="link jremove" data-join="remove" data-email="${esc(j.email)}" title="Delete this sign-up (and their login, unless they are staff)">Remove</button></div></div>`).join('') : '<p class="sub" style="margin:4px 0 8px">All caught up ✨</p>'}
-    ${live.length ? `<h3 class="jsub">Approved · progress</h3>` + live.map(j => `<div class="jrow">${who(j)}${steps(j)}<div class="jbtns jbtns-rm">${j.stage === "invited" ? `<button class="btn small" data-join="resend" data-email="${esc(j.email)}" title="Send them a fresh invite email">Resend invite</button>` : ""}<button class="link jremove" data-join="remove" data-email="${esc(j.email)}" title="Delete this sign-up (and their login, unless they are staff)">Remove</button></div></div>`).join('') : ''}
+    ${pend.length ? `<h3 class="jsub">Waiting for approval <span class="tab-badge" style="position:static;display:inline-block">${pend.length}</span></h3>` : ''}
+    ${pend.length ? pend.map(j => `<div class="jrow">${who(j)}<div class="jbtns"><button class="btn primary small" data-join="approve" data-email="${esc(j.email)}">Approve</button><button class="btn small" data-join="decline" data-email="${esc(j.email)}">Decline</button><button class="link jremove" data-join="remove" data-email="${esc(j.email)}" title="Delete this sign-up (and their login, unless they are staff)">Remove</button></div></div>`).join('') : ''}
+    ${live.length ? `<h3 class="jsub">Progress</h3>` + live.map(j => `<div class="jrow">${who(j)}${steps(j)}<div class="jbtns jbtns-rm">${j.stage === "invited" ? `<button class="btn small" data-join="resend" data-email="${esc(j.email)}" title="Send them a fresh invite email">Resend invite</button>` : ""}<button class="link jremove" data-join="remove" data-email="${esc(j.email)}" title="Delete this sign-up (and their login, unless they are staff)">Remove</button></div></div>`).join('') : ''}
     ${declined.length ? `<button class="link" id="joinDeclined" type="button" style="margin-top:10px">${showDeclined ? 'Hide' : 'Show'} declined (${declined.length})</button>` +
       (showDeclined ? declined.map(j => `<div class="jrow">${who(j)}<div class="jbtns"><span class="sub">✕ Declined${j.by ? ' by ' + esc(j.by) : ''}</span><button class="link" data-join="undo" data-email="${esc(j.email)}">Undo</button><button class="link jremove" data-join="remove" data-email="${esc(j.email)}" title="Delete this sign-up (and their login, unless they are staff)">Remove</button></div></div>`).join('') : '') : ''}`;
 }

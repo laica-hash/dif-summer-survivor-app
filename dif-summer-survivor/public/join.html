@@ -61,12 +61,14 @@
   <div class="card" id="formCard">
     <span class="eyebrow" style="color:var(--accent)">Register</span>
     <h2 style="margin:4px 0 2px">COUNT ME IN</h2>
-    <p class="sub" style="margin:0 0 4px">Pop your details in and we’ll email you your personal Summer Survivor login. <b style="color:var(--ink)">Registration closes Sun 20 December.</b></p>
+    <p class="sub" style="margin:0 0 4px">Pop your details in and choose a password. You’ll go straight into your Summer Survivor star map. <b style="color:var(--ink)">Registration closes Sun 20 December.</b></p>
     <form id="f" novalidate>
       <label class="lbl" for="nm">Your name</label>
       <input type="text" id="nm" name="name" required maxlength="80" autocomplete="name" placeholder="First and last name">
       <label class="lbl" for="em">Email</label>
       <input type="email" id="em" name="email" required maxlength="120" autocomplete="email" inputmode="email" placeholder="you@example.com">
+      <label class="lbl" for="pw">Choose a password <span class="opt">(at least 8 characters)</span></label>
+      <input type="password" id="pw" name="password" required minlength="8" maxlength="72" autocomplete="new-password">
       <label class="lbl" for="ph">Mobile <span class="opt">(optional)</span></label>
       <input type="tel" id="ph" name="phone" maxlength="30" autocomplete="tel" inputmode="tel" placeholder="04xx xxx xxx">
       <span class="lbl" id="mbl">Are you a current DIF member?</span>
@@ -83,10 +85,10 @@
 
   <div class="card jdone hidden" id="doneCard" role="status" tabindex="-1">
     <div class="big-ico" aria-hidden="true">🌟</div>
-    <h2>YOU’RE ON THE LIST!</h2>
-    <p>Thanks <b id="doneName"></b>! We’ll send your Summer Survivor login to <b id="doneEmail"></b> soon.</p>
-    <p class="inv">Look for an email titled<br>“You’ve been invited to join summersurvivor.netlify.app”</p>
-    <p class="sub" style="margin-top:14px">Can’t see it within a day? Check your spam or promotions folder, or email <a href="mailto:hello@danceitforwardstudios.com" style="color:var(--gold)">hello@danceitforwardstudios.com</a>.</p>
+    <h2>YOU’RE IN!</h2>
+    <p>Welcome <b id="doneName"></b>! Taking you to your star map…</p>
+    <p class="sub">Next time, sign in with <b id="doneEmail"></b> and the password you just chose.</p>
+    <a class="btn primary" href="/" style="display:inline-flex;justify-content:center;align-items:center;width:100%;margin-top:6px">Open my star map</a>
   </div>
 
   <p class="join-small">Already have your login? <a href="/">Sign in here</a></p>
@@ -102,20 +104,28 @@
     var m = f.querySelector('input[name="member"]:checked');
     if (name.length < 2) { err.textContent = 'Please add your name.'; $('nm').focus(); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err.textContent = 'Please check your email address.'; $('em').focus(); return; }
-    go.disabled = true; go.textContent = 'Sending…';
+    var pw = $('pw').value;
+    if (pw.length < 8) { err.textContent = 'Choose a password with at least 8 characters.'; $('pw').focus(); return; }
+    if (go.disabled) return;   // phones can submit twice
+    go.disabled = true; go.textContent = 'Setting up…';
+    email = email.toLowerCase();
     fetch('/api/join', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: name, email: email, phone: $('ph').value.trim(), member: m ? m.value : '', website: $('website').value })
+      body: JSON.stringify({ name: name, email: email, password: pw, phone: $('ph').value.trim(), member: m ? m.value : '', website: $('website').value })
     }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'Something went wrong. Please try again.'); return d; });
+      return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) { var x = new Error(d.error || 'Something went wrong. Please try again.'); x.code = d.code; throw x; } return d; });
     }).then(function () {
       document.getElementById('doneName').textContent = name.split(' ')[0];
       document.getElementById('doneEmail').textContent = email;
       document.getElementById('formCard').classList.add('hidden');
       var d = document.getElementById('doneCard'); d.classList.remove('hidden'); d.focus();
+      // Hand the details to the sign-in page once (it signs them in and forgets them straight away)
+      try { sessionStorage.setItem('ss-join', JSON.stringify({ email: email, pw: pw })); } catch (x) {}
+      setTimeout(function () { location.href = '/'; }, 1200);
     }).catch(function (e) {
-      err.textContent = e.message || 'Something went wrong. Please try again.';
+      if (e.code === 'exists') err.innerHTML = 'This email already has a Summer Survivor login. <a href="/" style="color:var(--gold)">Sign in here</a>, or tap “Forgot password?” on the sign-in page.';
+      else err.textContent = e.message || 'Something went wrong. Please try again.';
       go.disabled = false; go.textContent = 'Count me in 💃';
     });
   });

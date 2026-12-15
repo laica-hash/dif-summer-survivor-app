@@ -80,6 +80,13 @@ export async function ensureUser(root) {
     });
   }
 
+  // Just signed up at /join: sign them in with the password they chose there (read once, then forgotten)
+  let handoff = null;
+  try { handoff = JSON.parse(sessionStorage.getItem('ss-join') || 'null'); sessionStorage.removeItem('ss-join'); } catch (e) {}
+  if (handoff?.email && handoff?.pw && root.dataset.context !== 'staff') {
+    try { try { await logout(); } catch (e) {} return await login(handoff.email, handoff.pw); } catch (e) { /* fall through to the sign-in form */ }
+  }
+
   const existing = await getUser();
   if (existing) return existing;
 
@@ -96,7 +103,7 @@ export async function ensureUser(root) {
         <p class="err" id="e" role="alert"></p>
         <button class="btn primary" type="submit" style="width:100%">${staffPage ? 'Sign in' : 'Sign in to my star map'}</button>
         <button class="link" type="button" id="fg" style="width:100%">Forgot password?</button>
-        <p class="sub" style="margin:8px 0 0;text-align:center">${staffPage ? 'Need access? Ask Nicola.' : 'Not in yet? Ask the studio for your invite. It arrives by email.'}</p>
+        <p class="sub" style="margin:8px 0 0;text-align:center">${staffPage ? 'Need access? Ask Nicola.' : 'Not in yet? <a href="/join" style="color:var(--gold)">Register here</a> and choose your password.'}</p>
       </form></div>`;
     const e = root.querySelector('#e');
     root.querySelector('#f').addEventListener('submit', async ev => {
@@ -108,7 +115,7 @@ export async function ensureUser(root) {
       catch (err) {
         const m = String(err?.message || '').toLowerCase();
         e.textContent = m.includes('not confirmed') || m.includes('confirm')
-          ? 'You haven’t finished setting up your login yet. Open your invite email (“You’ve been invited to join summersurvivor.netlify.app”), tap the link and choose a password.'
+          ? 'You haven’t finished setting up your login yet. Go to summersurvivor.netlify.app/join, use this email and choose a password.'
           : m.includes('fetch') || m.includes('network') || m.includes('timeout')
             ? 'Couldn’t connect. Check your internet and try again.'
             : 'That password doesn’t match this email. Tap “Forgot password?” below to set a new one.';

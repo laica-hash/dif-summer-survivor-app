@@ -216,7 +216,7 @@ async function getInfo() {
   return (await store().get('info', { type: 'json', consistency: 'strong' })) || { classes: {}, missions: {} };
 }
 
-// ----- Join requests: the public /join form saves a request; staff approve it, which sends the Netlify invite -----
+// ----- Join requests: the public /join form makes the login straight away (older sign-ups were approved by staff, which sent a Netlify invite) -----
 const joinKey = (email) => 'join/' + encodeURIComponent(email.trim().toLowerCase());
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 async function handleJoin(req, today) {
@@ -227,16 +227,40 @@ async function handleJoin(req, today) {
   const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
   const name = str(body.name, 80), email = str(body.email, 120).toLowerCase(), phone = str(body.phone, 30);
   const member = body.member === 'yes' ? 'yes' : body.member === 'no' ? 'no' : '';
+  const password = typeof body.password === 'string' ? body.password : '';
   if (name.length < 2) return json({ error: 'Please add your name.' }, 400);
   if (!EMAIL_RE.test(email)) return json({ error: 'Please check your email address.' }, 400);
+  if (password.length < 8 || password.length > 72) return json({ error: 'Choose a password with at least 8 characters.' }, 400);
+  // Self sign-up: the login is made here, so nobody waits for staff approval or an invite email.
+  // An email that already has a password is never overwritten (that would let anyone take over an account).
+  const existing = (await allUsers()).find(x => String(x.email || '').toLowerCase() === email);
+  if (existing && (isStaff(existing) || existing.confirmedAt)) {
+    return json({ error: 'This email already has a Summer Survivor login. Sign in instead, or tap “Forgot password?” on the sign-in page.', code: 'exists' }, 409);
+  }
+  if (existing) await admin.deleteUser(existing.id);   // an invite they never opened: replace it with the login they're making now
+  await createLogin(email, password, name);
   const st = store(), key = joinKey(email);
   const prev = await st.get(key, { type: 'json', consistency: 'strong' });
-  // Already approved? Don't overwrite it, and don't reveal anything about who has an account
-  if (prev?.status === 'approved') return json({ ok: true });
-  const rec = { name, email, phone, member, at: new Date().toISOString(), status: 'pending', ...(prev?.status === 'declined' ? { again: true } : {}) };
+  const now = new Date().toISOString();
+  const rec = { name, email, phone: phone || prev?.phone || '', member: member || prev?.member || '', at: prev?.at || now,
+    status: 'approved', by: 'Self sign-up', decidedAt: now, result: 'self' };
   await st.setJSON(key, rec);
   await sbSafe(syncSignup(rec));
   return json({ ok: true });
+}
+// Makes a confirmed login with the password they chose (no email needed), using the site's own admin token
+async function createLogin(email, password, name) {
+  const cfg = getIdentityConfig();
+  if (!cfg?.url || !cfg?.token) throw new Error('identity config missing');
+  const res = await fetch(cfg.url.replace(/\/$/, '') + '/admin/users', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + cfg.token, 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password, confirm: true, user_metadata: { full_name: name } }),
+  });
+  if (res.ok) return;
+  const text = await res.text().catch(() => '');
+  console.error('Create login failed', res.status, text);
+  throw new Error('create login failed ' + res.status);
 }
 async function listJoins() {
   const st = store();
@@ -415,7 +439,7 @@ export default async (req) => {
   // The only public route: the sign-up form at /join
   if (req.method === 'POST' && path === '/join') {
     try { return await handleJoin(req, sydneyToday()); }
-    catch (e) { console.error('join failed', e); return json({ error: 'Something went wrong. Please try again in a minute.' }, 500); }
+    catch (e) { console.error('join failed', e); return json({ error: 'Something went wrong. Please try again in a minute, or email hello@danceitforwardstudios.com.' }, 500); }
   }
   const user = await getUser();
   if (!user) return json({ error: 'Please log in' }, 401);
