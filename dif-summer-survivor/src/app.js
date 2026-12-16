@@ -706,13 +706,35 @@ function renderSheet() {
 const checkSvg = () => '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>';
 
 let regPlan = null, regSize = null, regPSize = null, regBusy = false;
+let addPName = '', addPSize = null, addPBusy = false;
+async function addPartner() {
+  const err = $('#addPErr'); err.textContent = '';
+  addPName = $('#addPName').value.trim();
+  if (!addPName) { err.textContent = 'Add your partner’s first name.'; return; }
+  if (!addPSize) { err.textContent = 'Pick your partner’s singlet size.'; return; }
+  addPBusy = true; renderReg();
+  try {
+    const r = await api('/partner', { name: addPName, size: addPSize });
+    Object.assign(S.mine, { partnerName: r.partnerName, partnerSize: r.partnerSize });
+    addPBusy = false; renderReg(); toast('👫 ' + r.partnerName + ' is added. Their singlet size is ' + r.partnerSize + '.');
+  } catch (e) { addPBusy = false; renderReg(); $('#addPErr').textContent = e.message; }
+}
 function renderReg() {
   const m = S.mine;
   if (m.registered) {
     const plan = (S.plans || []).find(p => p.id === m.plan);
     $('#regForm').classList.add('hidden'); $('#regDone').classList.remove('hidden');
     $('#reg').querySelector('.wh').textContent = 'YOU’RE REGISTERED';
-    $('#regDone').innerHTML = `<div class="summary"><div><span>2027 membership</span><b>${esc(plan ? (plan.name || plan.label) + ' · ' + plan.price : '—')}</b></div>${m.resign2027 ? '<div><span>Price</span><b>Locked in until 1 March 2027</b></div>' : ''}<div><span>Singlet size</span><b>${esc(m.size || '—')} · locked</b></div>${m.partnerSize ? `<div><span>${esc(m.partnerName || 'Partner')}’s singlet</span><b>${esc(m.partnerSize)} · locked</b></div>` : ''}</div><p class="sub" style="margin:10px 0 0">Something wrong? Talk to the studio and we’ll fix it.</p>`;
+    $('#regDone').innerHTML = `<div class="summary"><div><span>2027 membership</span><b>${esc(plan ? (plan.name || plan.label) + ' · ' + plan.price : '—')}</b></div>${m.resign2027 ? '<div><span>Price</span><b>Locked in until 1 March 2027</b></div>' : ''}<div><span>Singlet size</span><b>${esc(m.size || '—')} · locked</b></div>${m.partnerSize ? `<div><span>${esc(m.partnerName || 'Partner')}’s singlet</span><b>${esc(m.partnerSize)} · locked</b></div>` : ''}</div><p class="sub" style="margin:10px 0 0">Something wrong? Talk to the studio and we’ll fix it.</p>` +
+      (!m.partnerSize && S.regOpen ? `<div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
+        <span class="lbl">Sharing this login with your partner?</span>
+        <p class="sub" style="margin:0 0 10px">Add them so they get a singlet too. Once added, it’s locked.</p>
+        <label class="lbl" for="addPName">Your partner’s first name</label>
+        <input type="text" id="addPName" maxlength="40" autocomplete="off" value="${esc(addPName)}">
+        <span class="lbl" id="addPSizeLbl">Your partner’s singlet size</span>
+        <div class="sizes" role="radiogroup" aria-labelledby="addPSizeLbl">${(S.sizes || []).map(z => `<button role="radio" aria-checked="${z === addPSize}" data-apsize="${z}">${z}</button>`).join('')}</div>
+        <p class="err" id="addPErr" role="alert" style="margin:12px 0 0"></p>
+        <button class="btn primary" id="addPSave" style="width:100%;margin-top:12px"${addPBusy ? ' disabled' : ''}>${addPBusy ? 'Adding…' : 'Add my partner'}</button></div>` : '');
     return;
   }
   if (!S.regOpen) { $('#regForm').classList.add('hidden'); $('#regClosed').classList.remove('hidden'); $('#reg').querySelector('.wh').textContent = 'REGISTRATION CLOSED'; return; }
@@ -907,6 +929,11 @@ async function load() {
   $('#sizeBtns').addEventListener('click', ev => { const b = ev.target.closest('[data-size]'); if (b) { regSize = b.dataset.size; $('#regErr').textContent = ''; renderReg(); } });
   $('#psizeBtns').addEventListener('click', ev => { const b = ev.target.closest('[data-psize]'); if (b) { regPSize = b.dataset.psize; $('#regErr').textContent = ''; renderReg(); } });
   $('#coupleTick').addEventListener('change', () => { $('#regErr').textContent = ''; renderReg(); });
+  $('#regDone').addEventListener('input', ev => { if (ev.target.id === 'addPName') addPName = ev.target.value; });
+  $('#regDone').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-apsize]'); if (b) { addPSize = b.dataset.apsize; renderReg(); return; }
+    if (ev.target.closest('#addPSave')) addPartner();
+  });
   $('#regConfirm').addEventListener('click', register);
   $('#startBtn').addEventListener('click', () => { showView('map'); window.scrollTo(0, 0); });
   welcomed = !!(user.userMetadata && user.userMetadata.welcomed);

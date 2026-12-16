@@ -634,6 +634,18 @@ export default async (req) => {
       return json({ ok: true, size, plan, partnerName: r.data.partnerName || null, partnerSize: r.data.partnerSize || null, registered: true, resign2027: r.data.resign2027 || null, prize: (await getInfo()).prize || '', planLink: planLinkFor(await getInfo(), r.data) });
     }
 
+    // Couples who registered before the partner option existed: add the partner once, while registration is open
+    if (req.method === 'POST' && path === '/partner') {
+      const { name, size } = await req.json();
+      const partnerName = typeof name === 'string' ? name.trim().slice(0, 40) : '';
+      if (!partnerName) return json({ error: 'Add your partner’s first name.' }, 400);
+      if (!SIZES.includes(size)) return json({ error: 'Pick your partner’s singlet size.' }, 400);
+      if (!(await canStillRegister(user, today))) return json({ error: 'Registration closed on Sunday 20 December. Talk to the studio.' }, 400);
+      const r = await updateMember(user.id, rec => { if (!rec.registeredAt || rec.partnerSize) return false; rec.partnerName = partnerName; rec.partnerSize = size; });
+      if (!r.ok) return json({ error: 'Your partner is already added. Talk to the studio if something needs changing.' }, 409);
+      return json({ ok: true, partnerName: r.data.partnerName, partnerSize: r.data.partnerSize });
+    }
+
     // ----- Survivor Chat (registered members and staff) -----
     if (path === '/chat' || path.startsWith('/chat/')) {
       const canPost = staff || !!(await readMember(user.id)).data.registeredAt;
