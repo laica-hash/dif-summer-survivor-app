@@ -535,7 +535,8 @@ function renderSettings() {
       <span class="set-txt"><b>${esc(name)}</b><small>${esc(accountEmail || 'Signed in')}${S?.user.dance ? ' · 💃 ' + esc(S.user.dance) : ''}</small><small class="set-edit">${S?.user.photo ? 'Edit profile' : 'Add a photo · Edit profile'}</small></span>${CHEV}</button>
     ${group('Account', navRow('password', '🔑', 45, 'Change password') +
       `<div class="set-row">${ico('🎟️', 280)}<span class="set-txt"><b>2027 membership</b></span><span class="set-val">${esc(plan ? (plan.name || plan.label) : 'Not registered')}</span></div>` +
-      `<div class="set-row">${ico('👕', 200)}<span class="set-txt"><b>Singlet size</b></span><span class="set-val">${esc(S?.mine.size || '—')}</span></div>`,
+      `<div class="set-row">${ico('👕', 200)}<span class="set-txt"><b>Singlet size</b></span><span class="set-val">${esc(S?.mine.size || '—')}</span></div>` +
+      (S?.mine.partnerSize ? `<div class="set-row">${ico('👕', 200)}<span class="set-txt"><b>${esc(S.mine.partnerName || 'Partner')}’s singlet</b></span><span class="set-val">${esc(S.mine.partnerSize)}</span></div>` : ''),
       'Membership and singlet size are locked in. Ask the studio to change them.')}
     ${group('Preferences', navRow('notifications', '🔔', 0, 'Notifications') +
       navRow('display', '🎨', 260, 'Display', TEXT_SIZES[settings.textSize]) +
@@ -704,34 +705,40 @@ function renderSheet() {
 }
 const checkSvg = () => '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>';
 
-let regPlan = null, regSize = null, regBusy = false;
+let regPlan = null, regSize = null, regPSize = null, regBusy = false;
 function renderReg() {
   const m = S.mine;
   if (m.registered) {
     const plan = (S.plans || []).find(p => p.id === m.plan);
     $('#regForm').classList.add('hidden'); $('#regDone').classList.remove('hidden');
     $('#reg').querySelector('.wh').textContent = 'YOU’RE REGISTERED';
-    $('#regDone').innerHTML = `<div class="summary"><div><span>2027 membership</span><b>${esc(plan ? (plan.name || plan.label) + ' · ' + plan.price : '—')}</b></div>${m.resign2027 ? '<div><span>Price</span><b>Locked in until 1 March 2027</b></div>' : ''}<div><span>Singlet size</span><b>${esc(m.size || '—')} · locked</b></div></div><p class="sub" style="margin:10px 0 0">Something wrong? Talk to the studio and we’ll fix it.</p>`;
+    $('#regDone').innerHTML = `<div class="summary"><div><span>2027 membership</span><b>${esc(plan ? (plan.name || plan.label) + ' · ' + plan.price : '—')}</b></div>${m.resign2027 ? '<div><span>Price</span><b>Locked in until 1 March 2027</b></div>' : ''}<div><span>Singlet size</span><b>${esc(m.size || '—')} · locked</b></div>${m.partnerSize ? `<div><span>${esc(m.partnerName || 'Partner')}’s singlet</span><b>${esc(m.partnerSize)} · locked</b></div>` : ''}</div><p class="sub" style="margin:10px 0 0">Something wrong? Talk to the studio and we’ll fix it.</p>`;
     return;
   }
   if (!S.regOpen) { $('#regForm').classList.add('hidden'); $('#regClosed').classList.remove('hidden'); $('#reg').querySelector('.wh').textContent = 'REGISTRATION CLOSED'; return; }
   $('#planBtns').innerHTML = (S.plans || []).map(p => `<button role="radio" aria-checked="${p.id === regPlan}" data-plan="${p.id}"><span>${esc(p.name || p.label)}</span><small>${esc(p.price)}</small></button>`).join('');
   $('#sizeBtns').innerHTML = (S.sizes || []).map(z => `<button role="radio" aria-checked="${z === regSize}" data-size="${z}">${z}</button>`).join('');
+  const couple = $('#coupleTick').checked;
+  $('#partnerBox').classList.toggle('hidden', !couple);
+  $('#psizeBtns').innerHTML = (S.sizes || []).map(z => `<button role="radio" aria-checked="${z === regPSize}" data-psize="${z}">${z}</button>`).join('');
   const needResign = !!regPlan;
   $('#resignBox').classList.toggle('hidden', !needResign);
   $('#regConfirm').disabled = regBusy;
-  $('#regConfirm').textContent = regBusy ? 'Confirming…' : (regPlan && regSize ? 'Confirm: size ' + regSize + ', locked in' : 'Confirm my registration');
+  $('#regConfirm').textContent = regBusy ? 'Confirming…' : (regPlan && regSize ? 'Confirm: size ' + regSize + (couple && regPSize ? ' + ' + regPSize : '') + ', locked in' : 'Confirm my registration');
 }
 async function register() {
   const err = $('#regErr'); err.textContent = '';
   if (!regPlan) { err.textContent = 'Pick your 2027 membership.'; return; }
   if (!regSize) { err.textContent = 'Pick your singlet size.'; return; }
+  const couple = $('#coupleTick').checked, partnerName = $('#partnerName').value.trim();
+  if (couple && !partnerName) { err.textContent = 'Add your partner’s first name.'; return; }
+  if (couple && !regPSize) { err.textContent = 'Pick your partner’s singlet size.'; return; }
   const needResign = true;
   if (needResign && !$('#resign').checked) { err.textContent = 'Tick the box to sign up for 2027 and lock in your price.'; return; }
   regBusy = true; renderReg();
   try {
-    const r = await api('/register', { plan: regPlan, size: regSize, resign: needResign ? true : undefined });
-    Object.assign(S.mine, { plan: r.plan, size: r.size, registered: true, resign2027: r.resign2027 });
+    const r = await api('/register', { plan: regPlan, size: regSize, resign: needResign ? true : undefined, partner: couple ? { name: partnerName, size: regPSize } : undefined });
+    Object.assign(S.mine, { plan: r.plan, size: r.size, partnerName: r.partnerName || null, partnerSize: r.partnerSize || null, registered: true, resign2027: r.resign2027 });
     if (r.prize) S.prize = r.prize;
     if (r.planLink) S.planLink = r.planLink;
     if (!welcomed) { welcomed = true; try { await updateUser({ data: { welcomed: true } }); } catch (e) {} }
@@ -898,6 +905,8 @@ async function load() {
   });
   $('#planBtns').addEventListener('click', ev => { const b = ev.target.closest('[data-plan]'); if (b) { regPlan = b.dataset.plan; $('#regErr').textContent = ''; renderReg(); } });
   $('#sizeBtns').addEventListener('click', ev => { const b = ev.target.closest('[data-size]'); if (b) { regSize = b.dataset.size; $('#regErr').textContent = ''; renderReg(); } });
+  $('#psizeBtns').addEventListener('click', ev => { const b = ev.target.closest('[data-psize]'); if (b) { regPSize = b.dataset.psize; $('#regErr').textContent = ''; renderReg(); } });
+  $('#coupleTick').addEventListener('change', () => { $('#regErr').textContent = ''; renderReg(); });
   $('#regConfirm').addEventListener('click', register);
   $('#startBtn').addEventListener('click', () => { showView('map'); window.scrollTo(0, 0); });
   welcomed = !!(user.userMetadata && user.userMetadata.welcomed);

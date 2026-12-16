@@ -180,6 +180,13 @@
             <span class="lbl" id="sizeLbl">2 · Your Survivor singlet size</span>
             <p class="sub" style="margin:0 0 10px">Reach 20 stars and the singlet is yours. Your size is locked once you confirm your registration.</p>
             <div class="sizes" role="radiogroup" aria-labelledby="sizeLbl" id="sizeBtns"></div>
+            <label class="resign" style="margin-top:14px"><input type="checkbox" id="coupleTick"><span><b>We’re a couple sharing this login.</b> Add your partner so they get a singlet too.</span></label>
+            <div id="partnerBox" class="hidden">
+              <label class="lbl" for="partnerName">Your partner’s first name</label>
+              <input type="text" id="partnerName" maxlength="40" autocomplete="off">
+              <span class="lbl" id="psizeLbl">Your partner’s singlet size</span>
+              <div class="sizes" role="radiogroup" aria-labelledby="psizeLbl" id="psizeBtns"></div>
+            </div>
             <div id="resignBox" class="hidden">
               <span class="lbl">3 · Lock in your price</span>
               <label class="resign"><input type="checkbox" id="resign"><span><b>Yes, sign me up for 2027.</b> I’m signing up before 21 December, so my price is locked in until 1 March 2027.</span></label>

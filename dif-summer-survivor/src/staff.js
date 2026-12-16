@@ -45,6 +45,8 @@ function renderBoard() {
   for (const m of R.members) if (m.resign2027) resigned++;
   for (const m of R.members) { if (m.registered) planCount[m.plan] = (planCount[m.plan] || 0) + 1; else unreg++; }
   for (const m of R.members) { if (m.size) { tally[m.size] = (tally[m.size] || 0) + 1; if (m.stars >= 20) surv[m.size] = (surv[m.size] || 0) + 1; } else none++; }
+  // Couples sharing a login: the partner gets a singlet too, and earns it with the shared stars
+  for (const m of R.members) if (m.partnerSize) { tally[m.partnerSize] = (tally[m.partnerSize] || 0) + 1; if (m.stars >= 20) surv[m.partnerSize] = (surv[m.partnerSize] || 0) + 1; }
   const order = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'];
   $('#sizes').innerHTML = `<h2 style="font-size:26px;line-height:30px">SINGLET SIZES</h2><div class="sizes">` +
     order.filter(z => tally[z]).map(z => `<span class="tag" style="font-size:13px;padding:6px 12px">${z} · ${tally[z]}${surv[z] ? ' (' + surv[z] + ' earned)' : ''}</span>`).join('') +
@@ -57,11 +59,12 @@ function renderBoard() {
     // Invited people who haven't accepted yet have no name, so show their email instead
     const shown = p.name && p.name !== 'Member' ? p.name : p.email;
     return `<div class="row srow"><span class="rank">${i + 1}</span>
-      <div class="who"><div class="line"><span class="name">${esc(shown)}</span><span class="row-tags">${p.stars >= 20 ? '<span class="badge">Survivor</span>' : ''}${p.registered ? '' : '<span class="tag">Not registered</span>'}${p.resign2027 ? '<span class="tag">2027 ✓</span>' : ''}</span></div>
+      <div class="who"><div class="line"><span class="name">${esc(shown)}</span><span class="row-tags">${p.stars >= 20 ? '<span class="badge">Survivor</span>' : ''}${p.registered ? '' : '<span class="tag">Not registered</span>'}${p.partnerName ? `<span class="tag">👫 + ${esc(p.partnerName)}</span>` : ''}${p.resign2027 ? '<span class="tag">2027 ✓</span>' : ''}</span></div>
         <span class="sub">${p.classes} classes${p.pending ? ' · ' + p.pending + ' stars pending' : ''}${shown !== p.email ? ' · ' + esc(p.email) : ''}</span></div>
       <span class="pts">${p.stars}${STAR}</span>
       <div class="staff-ctrls">
         <label class="sub">Singlet <select data-size-for="${p.id}" aria-label="Singlet size for ${esc(shown)}" style="${sel}"><option value="">—</option>${order.map(z => `<option${p.size === z ? ' selected' : ''}>${z}</option>`).join('')}</select></label>
+        ${p.partnerName ? `<label class="sub">${esc(p.partnerName)}’s singlet <select data-psize-for="${p.id}" aria-label="Singlet size for ${esc(p.partnerName)}" style="${sel}"><option value="">—</option>${order.map(z => `<option${p.partnerSize === z ? ' selected' : ''}>${z}</option>`).join('')}</select></label>` : ''}
         <label class="sub">Plan <select data-plan-for="${p.id}" aria-label="Plan for ${esc(shown)}" style="${sel}"><option value="">—</option>${(R.plans || []).map(pl => `<option value="${pl.id}"${p.plan === pl.id ? ' selected' : ''}>${esc(pl.label)}</option>`).join('')}</select></label>
         ${p.registered ? `<label class="sub solo-tick" title="Tick once their membership is set up in Mindbody"><input type="checkbox" data-memb-for="${p.id}"${p.membershipDone ? ' checked' : ''} aria-label="${esc(shown)} membership set up">Membership ✓</label>` : ''}
         <label class="sub solo-tick" title="Solo dancers can pair up as dance buddies"><input type="checkbox" data-solo-for="${p.id}"${p.solo ? ' checked' : ''} aria-label="${esc(shown)} is dancing solo">Solo${p.buddy ? ` · 👯 ${esc(p.buddy)}` : ''}</label>
@@ -266,11 +269,11 @@ async function joinAct(action, email, btn) {
       catch (e) { $('#pendAll').textContent = e.message; }
       renderBoard(); return;
     }
-    const id = s.dataset?.sizeFor || s.dataset?.planFor; if (!id) return;
+    const id = s.dataset?.sizeFor || s.dataset?.planFor || s.dataset?.psizeFor; if (!id) return;
     const m = R.members.find(x => x.id === id); if (!m) return;
     s.disabled = true;
-    const body = s.dataset.sizeFor ? { userId: id, size: s.value || null } : { userId: id, plan: s.value || null };
-    try { const r = await api('/admin/size', body); m.size = r.size; m.plan = r.plan; }
+    const body = s.dataset.sizeFor ? { userId: id, size: s.value || null } : s.dataset.psizeFor ? { userId: id, partnerSize: s.value || null } : { userId: id, plan: s.value || null };
+    try { const r = await api('/admin/size', body); m.size = r.size; m.plan = r.plan; m.partnerSize = r.partnerSize; }
     catch (e) { $('#pendAll').textContent = e.message; }
     renderBoard();
   });

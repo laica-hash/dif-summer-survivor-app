@@ -505,7 +505,7 @@ export default async (req) => {
         today, testMode: testMode(), target: SURVIVOR_TARGET,
         // Member view shows exactly what members see; staff can flip the "peek" switch to preview upcoming weeks
         season: seasonFor(info, today, staff && url.searchParams.get('peek') === '1'),
-        mine: { days: mine.days || {}, missions: mine.missions || {}, size: mine.size || null, plan: mine.plan || null, registered: !!mine.registeredAt, resign2027: mine.resign2027 || null, ...score(mine),
+        mine: { days: mine.days || {}, missions: mine.missions || {}, size: mine.size || null, partnerName: mine.partnerName || null, partnerSize: mine.partnerSize || null, plan: mine.plan || null, registered: !!mine.registeredAt, resign2027: mine.resign2027 || null, ...score(mine),
           badges: earnedBadges(mine, extraFor(user.id)), streak: { current: currentStreak(mine, today), best: bestStreak(mine) } },
         buddy: myBuddy ? { id: myBuddy, name: names.get(myBuddy), nights: buddyNights(mine, recs.get(myBuddy)) } : null,
         buddies: buddiesOn(info),
@@ -617,17 +617,21 @@ export default async (req) => {
     }
 
     if (req.method === 'POST' && path === '/register') {
-      const { size, plan, resign } = await req.json();
+      const { size, plan, resign, partner } = await req.json();
       if (!SIZES.includes(size)) return json({ error: 'Pick your singlet size.' }, 400);
       if (!PLAN_IDS.includes(plan)) return json({ error: 'Pick your 2027 membership.' }, 400);
+      // Couples sharing one login: the partner's first name and their own singlet size
+      const partnerName = partner && typeof partner.name === 'string' ? partner.name.trim().slice(0, 40) : '';
+      if (partner && !partnerName) return json({ error: 'Add your partner’s first name.' }, 400);
+      if (partner && !SIZES.includes(partner.size)) return json({ error: 'Pick your partner’s singlet size.' }, 400);
       if (!(await canStillRegister(user, today))) return json({ error: 'Registration closed on Sunday 20 December.' }, 400);
       const needsResign = true;
       if (resign !== true) return json({ error: 'Tick the box to sign up for 2027 and lock in your price.' }, 400);
       const now = new Date().toISOString();
-      const r = await updateMember(user.id, rec => { if (rec.registeredAt) return false; rec.size = size; rec.plan = plan; rec.registeredAt = now; if (needsResign) rec.resign2027 = now; });
+      const r = await updateMember(user.id, rec => { if (rec.registeredAt) return false; rec.size = size; rec.plan = plan; rec.registeredAt = now; if (needsResign) rec.resign2027 = now; if (partner) { rec.partnerName = partnerName; rec.partnerSize = partner.size; } });
       if (!r.ok) return json({ error: 'You’re already registered. Talk to the studio if something needs changing.' }, 409);
       await postAuto([displayName(user) + ' just joined the Summer Survivors 💃']);
-      return json({ ok: true, size, plan, registered: true, resign2027: r.data.resign2027 || null, prize: (await getInfo()).prize || '', planLink: planLinkFor(await getInfo(), r.data) });
+      return json({ ok: true, size, plan, partnerName: r.data.partnerName || null, partnerSize: r.data.partnerSize || null, registered: true, resign2027: r.data.resign2027 || null, prize: (await getInfo()).prize || '', planLink: planLinkFor(await getInfo(), r.data) });
     }
 
     // ----- Survivor Chat (registered members and staff) -----
@@ -687,7 +691,7 @@ export default async (req) => {
         const [info, people, tonight, joins] = await Promise.all([getInfo(), roster({ withInvites: true }), tonightFor(null, today), listJoins().catch(() => [])]);
         const filled = { classes: Object.fromEntries(Object.keys(DAY).map(k => [k, withDefault(info.classes?.[k], k)])), missions: Object.fromEntries(Object.keys(MISSION).map(k => [k, missionOf(info, k)]).filter(([, m]) => m)),
           sky: Object.fromEntries(WEEKS.map(w => ['w' + w.n, skyName(info, w)])), buddies: info.buddies === true, buddiesEnv: buddiesEnv(), announce: info.announce || '', prize: info.prize || '', planLinks: info.planLinks || {} };
-        return json({ today, tonight, season: seasonFor(info, today, true), info: filled, plans: PLANS, supabase: sbOn(), joins: withProgress(joins, people), members: people.map(p => ({ id: p.id, name: p.name, email: p.email, size: p.rec.size || null, plan: p.rec.plan || null, registered: !!p.rec.registeredAt, resign2027: p.rec.resign2027 || null, membershipDone: p.rec.membershipDone || null, solo: !!p.rec.solo, buddy: p.rec.buddy ? (people.find(x => x.id === p.rec.buddy)?.name || 'Yes') : null, days: p.rec.days || {}, missions: p.rec.missions || {}, ...score(p.rec) })) });
+        return json({ today, tonight, season: seasonFor(info, today, true), info: filled, plans: PLANS, supabase: sbOn(), joins: withProgress(joins, people), members: people.map(p => ({ id: p.id, name: p.name, email: p.email, size: p.rec.size || null, partnerName: p.rec.partnerName || null, partnerSize: p.rec.partnerSize || null, plan: p.rec.plan || null, registered: !!p.rec.registeredAt, resign2027: p.rec.resign2027 || null, membershipDone: p.rec.membershipDone || null, solo: !!p.rec.solo, buddy: p.rec.buddy ? (people.find(x => x.id === p.rec.buddy)?.name || 'Yes') : null, days: p.rec.days || {}, missions: p.rec.missions || {}, ...score(p.rec) })) });
       }
       if (req.method === 'POST' && path === '/admin/set') {
         const { userId, key, value } = await req.json();
@@ -723,12 +727,13 @@ export default async (req) => {
         return json({ ok: true, membershipDone: r.data.membershipDone || null });
       }
       if (req.method === 'POST' && path === '/admin/size') {
-        const { userId, size, plan } = await req.json();
+        const { userId, size, plan, partnerSize } = await req.json();
         if (typeof userId !== 'string' || !userId) return json({ error: 'Missing member' }, 400);
         if (size !== undefined && size !== null && !SIZES.includes(size)) return json({ error: 'Bad size' }, 400);
+        if (partnerSize !== undefined && partnerSize !== null && !SIZES.includes(partnerSize)) return json({ error: 'Bad size' }, 400);
         if (plan !== undefined && plan !== null && !PLAN_IDS.includes(plan)) return json({ error: 'Bad plan' }, 400);
-        const r = await updateMember(userId, rec => { if (size !== undefined) rec.size = size; if (plan !== undefined) rec.plan = plan; });
-        return json({ ok: true, size: r.data.size, plan: r.data.plan });
+        const r = await updateMember(userId, rec => { if (size !== undefined) rec.size = size; if (plan !== undefined) rec.plan = plan; if (partnerSize !== undefined) rec.partnerSize = partnerSize; });
+        return json({ ok: true, size: r.data.size, plan: r.data.plan, partnerSize: r.data.partnerSize || null });
       }
       // Join requests from the /join form: approve (sends the invite), decline, or move back to pending
       if (req.method === 'POST' && path === '/admin/supabase-sync') {
